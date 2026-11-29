@@ -482,7 +482,8 @@ export interface ChurchService {
   church: string;
   preacher: string; // pastor / pregador
   theme: string; // tema / palavra
-  passage: string; // passagem bíblica (ex.: João 3:16-21)
+  passage: string; // passagens juntas em texto (ex.: "João 3:16-21; Salmos 23")
+  passages?: string[]; // passagens bíblicas, uma por item
   notes: string; // o que o pastor falou / aprendizados
   youtube: string | null;
 }

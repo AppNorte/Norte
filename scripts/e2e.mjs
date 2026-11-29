@@ -386,7 +386,12 @@ try {
     await p2.getByLabel("Arquivo de backup").setInputFiles(backupFile);
     await p2.getByRole("button", { name: "Restaurar agora" }).click();
     await p2.waitForURL(/\/hoje\/?(\?.*)?$/);
-    check("Backup: restaurar num link/aparelho novo", await p2.getByRole("heading", { name: /Daylerson/ }).isVisible());
+    const restored = await p2
+      .getByRole("heading", { name: /Daylerson/ })
+      .waitFor({ timeout: 15000 })
+      .then(() => true)
+      .catch(() => false);
+    check("Backup: restaurar num link/aparelho novo", restored);
     await ctx2.close();
   }
   check("Backup: arquivo com todos os dados", backup.app === "NORTE" && Array.isArray(backup.state.finance.transactions) && backup.state.pantry.items.length > 0);
@@ -589,14 +594,33 @@ try {
   await dlgC.getByPlaceholder("Nome da igreja").fill("Igreja Exemplo");
   await dlgC.getByPlaceholder("Quem pregou").fill("Pr. Exemplo");
   await dlgC.getByPlaceholder("Ex.: A fé que vence").fill("O amor de Deus");
-  await dlgC.getByPlaceholder("Ex.: João 3:16-21").fill("João 3:16-21");
+  // Passagem pelo seletor: João 3:16 até 21, com o texto aparecendo
+  await dlgC.getByLabel("Livro da passagem").selectOption("JHN");
+  await dlgC.getByLabel("Capítulo da passagem").selectOption("3");
+  await dlgC.getByLabel("Versículo inicial").selectOption("16");
+  await dlgC.getByLabel("Versículo final").selectOption("21");
+  await dlgC.getByText(/Porque Deus amou tanto o mundo/).first().waitFor();
+  await dlgC.getByRole("button", { name: /Adicionar passagem/ }).click();
+  // Segunda passagem e exclusão
+  await dlgC.getByLabel("Livro da passagem").selectOption("PSA");
+  await dlgC.getByLabel("Capítulo da passagem").selectOption("23");
+  await dlgC.getByRole("button", { name: /Adicionar passagem/ }).click();
+  await dlgC.getByLabel("Livro da passagem").selectOption("ROM");
+  await dlgC.getByLabel("Capítulo da passagem").selectOption("8");
+  await dlgC.getByLabel("Versículo inicial").selectOption("28");
+  await dlgC.getByRole("button", { name: /Adicionar passagem/ }).click();
+  await dlgC.getByRole("button", { name: "Excluir passagem Romanos 8:28" }).click();
+  check("Igreja: várias passagens pelo seletor, com o texto, e excluir", (await dlgC.locator(".passage").count()) >= 2 && !(await dlgC.getByText("Romanos 8:28").isVisible()));
   await dlgC.getByPlaceholder(/Pontos principais/).fill("Deus amou o mundo.");
   await dlgC.getByPlaceholder("https://youtube.com/…").fill("https://exemplo.com/video");
   const ytBlocked = await dlgC.getByRole("button", { name: /Registrar culto/ }).isDisabled();
   await dlgC.getByPlaceholder("https://youtube.com/…").fill("https://youtu.be/abc123");
   await dlgC.getByRole("button", { name: /Registrar culto/ }).click();
   const read = page.getByRole("link", { name: "Ler João 3:16-21" });
-  check("Igreja: culto com pastor, palavra, passagem e YouTube", ytBlocked && (await read.getAttribute("href"))?.includes("/biblia?b=JHN&c=3&v=16-21") && (await page.getByRole("link", { name: /Assistir/ }).isVisible()));
+  check(
+    "Igreja: culto com pastor, palavra, passagens (com texto) e YouTube",
+    ytBlocked && (await read.getAttribute("href"))?.includes("/biblia?b=JHN&c=3&v=16-21") && (await page.getByRole("link", { name: "Ler Salmos 23" }).isVisible()) && (await page.getByRole("link", { name: /Assistir/ }).isVisible()),
+  );
   await read.click();
   await page.locator(".verses p.marked").first().waitFor({ timeout: 15000 });
   check("Bíblia: abre a passagem dentro do NORTE com os versículos marcados", (await page.locator(".verses p.marked").count()) === 6 && (await page.getByRole("heading", { name: "João 3" }).isVisible()));

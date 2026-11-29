@@ -56,8 +56,29 @@ export function saveDayLog(s: AppState, log: DayLog) {
   s.life.days = [...s.life.days.filter((d) => d.date !== log.date), log].sort((a, b) => a.date.localeCompare(b.date));
 }
 
-export function saveService(s: AppState, sv: Omit<ChurchService, "id"> & { id?: string }) {
-  const clean = { ...sv, church: sv.church.trim(), preacher: sv.preacher.trim(), theme: sv.theme.trim(), passage: sv.passage.trim(), notes: sv.notes.trim(), youtube: sv.youtube?.trim() || null };
+/** Passagens do culto (registros antigos guardavam tudo num texto só). */
+export function servicePassages(sv: Pick<ChurchService, "passage" | "passages">): string[] {
+  if (sv.passages) return sv.passages;
+  return sv.passage
+    ? sv.passage
+        .split(/\s*;\s*/)
+        .map((p) => p.trim())
+        .filter(Boolean)
+    : [];
+}
+
+export function saveService(s: AppState, sv: Omit<ChurchService, "id" | "passage"> & { id?: string; passage?: string }) {
+  const passages = (sv.passages ?? servicePassages({ passage: sv.passage ?? "", passages: undefined })).map((p) => p.trim()).filter(Boolean);
+  const clean = {
+    ...sv,
+    church: sv.church.trim(),
+    preacher: sv.preacher.trim(),
+    theme: sv.theme.trim(),
+    passages,
+    passage: passages.join("; "),
+    notes: sv.notes.trim(),
+    youtube: sv.youtube?.trim() || null,
+  };
   if (sv.id) {
     const ex = s.life.services.find((x) => x.id === sv.id);
     if (ex) Object.assign(ex, clean);

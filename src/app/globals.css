@@ -5512,3 +5512,69 @@ details.stored > summary {
   color: var(--text-2);
   font-size: 14px;
 }
+
+/* Passagens bíblicas (culto) */
+.passage {
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border-radius: 14px;
+  background: var(--beige);
+}
+
+.passage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.passage-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--beige-ink);
+}
+
+.passage-text {
+  margin: 6px 0 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.passage-text sup {
+  font-family: var(--font-sans), sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--green);
+}
+
+.passage-text.muted {
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+.passage.compact .passage-text {
+  font-size: 15px;
+}
+
+.passage-picker {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px dashed var(--border);
+  background: var(--card);
+}
+
+.pp-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.passage-picker .btn {
+  width: 100%;
+}

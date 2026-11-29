@@ -1,13 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { BookOpen, Church, PlaySquare, Plus, Trash2 } from "lucide-react";
+import { Church, PlaySquare, Plus, Trash2 } from "lucide-react";
+import { PassagePicker, PassageText } from "@/components/Passage";
 import { Hero } from "@/components/Hero";
 import { Card, CardHead, Cta, Field, Modal, useToast } from "@/components/ui";
-import { parseRef, readerHref } from "@/lib/bible";
 import { toDateKey } from "@/lib/dates";
-import { removeService, saveService, youtubeUrl } from "@/lib/life";
+import { removeService, saveService, servicePassages, youtubeUrl } from "@/lib/life";
 import type { ChurchService } from "@/lib/types";
 import { useAppState } from "@/store/StoreProvider";
 
@@ -27,7 +26,7 @@ export default function Igreja() {
           </Card>
         )}
         {list.map((sv) => {
-          const ref = parseRef(sv.passage);
+          const passages = servicePassages(sv);
           return (
             <Card key={sv.id}>
               <button type="button" className="service-head" onClick={() => setEdit(sv)} aria-label={`Editar culto de ${sv.date}`}>
@@ -35,13 +34,11 @@ export default function Igreja() {
                 <b>{sv.theme || "Culto"}</b>
                 <small>{[sv.preacher, sv.church].filter(Boolean).join(" · ")}</small>
               </button>
+              {passages.map((p) => (
+                <PassageText key={p} text={p} compact />
+              ))}
               {sv.notes && <p className="service-notes">{sv.notes}</p>}
               <div className="chips">
-                {sv.passage && (
-                  <Link href={readerHref(ref)} className="chip" aria-label={`Ler ${sv.passage}`}>
-                    <BookOpen size={15} /> {sv.passage}
-                  </Link>
-                )}
                 {sv.youtube && (
                   <a className="chip" href={sv.youtube} target="_blank" rel="noopener noreferrer">
                     <PlaySquare size={15} /> Assistir
@@ -70,11 +67,10 @@ function ServiceForm({ service, onClose }: { service?: ChurchService; onClose: (
   const [church, setChurch] = useState(service?.church ?? last?.church ?? "");
   const [preacher, setPreacher] = useState(service?.preacher ?? "");
   const [theme, setTheme] = useState(service?.theme ?? "");
-  const [passage, setPassage] = useState(service?.passage ?? "");
+  const [passages, setPassages] = useState<string[]>(service ? servicePassages(service) : []);
   const [notes, setNotes] = useState(service?.notes ?? "");
   const [yt, setYt] = useState(service?.youtube ?? "");
   const [confirmDel, setConfirmDel] = useState(false);
-  const ref = passage.trim() ? parseRef(passage) : null;
   const ytOk = !yt.trim() || Boolean(youtubeUrl(yt));
   const preachers = [...new Set(s.life.services.map((x) => x.preacher).filter(Boolean))].slice(0, 8);
 
@@ -83,7 +79,7 @@ function ServiceForm({ service, onClose }: { service?: ChurchService; onClose: (
       onSubmit={(e) => {
         e.preventDefault();
         if (!ytOk) return;
-        mutate((d) => saveService(d, { id: service?.id, date, church, preacher, theme, passage, notes, youtube: yt.trim() ? youtubeUrl(yt) : null }));
+        mutate((d) => saveService(d, { id: service?.id, date, church, preacher, theme, passages, notes, youtube: yt.trim() ? youtubeUrl(yt) : null }));
         toast(service ? "Culto atualizado." : "Culto registrado. Que a palavra frutifique!");
         onClose();
       }}
@@ -107,9 +103,11 @@ function ServiceForm({ service, onClose }: { service?: ChurchService; onClose: (
       <Field label="Tema / palavra">
         <input className="input" value={theme} onChange={(e) => setTheme(e.target.value)} placeholder="Ex.: A fé que vence" />
       </Field>
-      <Field label="Passagem bíblica">
-        <input className="input" value={passage} onChange={(e) => setPassage(e.target.value)} placeholder="Ex.: João 3:16-21" />
-        {passage.trim() && <small className={`field-hint ${ref ? "" : "neg"}`}>{ref ? "✓ Passagem reconhecida — dá para abrir no leitor da Bíblia." : "Não reconheci o livro. Ex.: Salmos 23, Romanos 8:28."}</small>}
+      <Field label={passages.length ? `Passagens bíblicas (${passages.length})` : "Passagens bíblicas"} group>
+        {passages.map((p, i) => (
+          <PassageText key={`${p}-${i}`} text={p} onRemove={() => setPassages((l) => l.filter((_, j) => j !== i))} />
+        ))}
+        <PassagePicker onAdd={(p) => setPassages((l) => (l.includes(p) ? l : [...l, p]))} />
       </Field>
       <Field label="O que o pastor falou (anotações)">
         <textarea className="input" rows={5} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Pontos principais, aplicações, o que Deus falou com você…" />
