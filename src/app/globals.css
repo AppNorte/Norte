@@ -5271,3 +5271,244 @@ details.stored > summary {
 .rich li {
   margin-bottom: 4px;
 }
+
+/* =================== BÍBLIA =================== */
+.bible-pickers {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.bible-bar {
+  padding: 12px;
+}
+
+.bible-title {
+  margin: 0 0 10px;
+  font-size: 24px;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.verses p {
+  margin: 0 0 8px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.verses sup {
+  font-family: var(--font-sans), sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--green);
+  margin-right: 2px;
+}
+
+.verses p.marked {
+  background: var(--yellow-soft);
+  border-radius: 6px;
+  padding: 2px 6px;
+  margin-left: -6px;
+}
+
+.bible-nav {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 14px;
+}
+
+.bible-credit {
+  margin: 6px 4px 16px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.bible-credit a {
+  color: var(--green-dark);
+  text-decoration: underline;
+}
+
+@media (min-width: 1024px) {
+  .shell .sheet > .bible-credit {
+    column-span: all;
+  }
+  .shell .sheet:has(> .bible-text) {
+    columns: auto;
+    max-width: 820px;
+  }
+}
+
+/* =================== REGISTRO DO DIA =================== */
+.day-switch {
+  margin-bottom: 12px;
+}
+
+.fam-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.fam-main {
+  display: grid;
+  min-width: 0;
+}
+
+.fam-main b {
+  font-size: 16px;
+}
+
+.fam-main small {
+  color: var(--text-2);
+}
+
+.fam-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.fam-btns .chip {
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 13.5px;
+}
+
+.fam-logs {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+
+.fam-logs li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fam-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.area-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.area-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 99px;
+  background: var(--field);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.area-chip[aria-pressed="true"] {
+  background: var(--green-soft);
+  color: var(--green-dark);
+  font-weight: 700;
+}
+
+.area-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 80px minmax(0, 1.4fr);
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+
+.rating {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 10px 0;
+  color: #c8901c;
+}
+
+.rating > span {
+  color: var(--text-2);
+  margin-right: 6px;
+  font-size: 14.5px;
+}
+
+.church-cta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.church-cta small {
+  display: block;
+  color: var(--text-2);
+}
+
+@media (max-width: 420px) {
+  .area-row {
+    grid-template-columns: minmax(0, 1fr) 72px;
+  }
+  .area-row input:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* =================== IGREJA =================== */
+.service-head {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  margin-bottom: 8px;
+}
+
+.service-head b {
+  font-size: 18px;
+}
+
+.service-head small {
+  color: var(--text-2);
+}
+
+.service-date {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--green-dark);
+}
+
+.service-notes {
+  margin: 0 0 10px;
+  white-space: pre-line;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.hoje-reg {
+  display: grid;
+  gap: 4px;
+}
+
+.hoje-reg b {
+  font-size: 16.5px;
+}
+
+.hoje-reg small {
+  color: var(--text-2);
+  font-size: 14px;
+}

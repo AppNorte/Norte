@@ -13,7 +13,7 @@ const TABS = [
     href: "/mais",
     label: "Mais",
     Icon: LayoutGrid,
-    match: ["/mais", "/avisos", "/assistente", "/conta", "/fe", "/perfil", "/rotina", "/casa", "/leitura", "/familia", "/metas", "/meu-dia"],
+    match: ["/mais", "/registro", "/biblia", "/igreja", "/relatorio", "/avisos", "/assistente", "/conta", "/fe", "/perfil", "/rotina", "/casa", "/leitura", "/familia", "/metas", "/meu-dia"],
   },
 ];
 

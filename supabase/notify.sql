@@ -20,3 +20,4 @@ create extension if not exists pg_net;
 --   url := 'https://<ref>.supabase.co/functions/v1/notify',
 --   headers := jsonb_build_object('Content-Type','application/json','x-cron-secret','<CRON_SECRET>'),
 --   body := '{}'::jsonb) $$);
+alter table public.push_subscriptions add column if not exists last_evening text;

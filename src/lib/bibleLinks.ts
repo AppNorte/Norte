@@ -94,7 +94,8 @@ export function usfmFor(book: string): string | null {
   const raw = book.trim().toLowerCase();
   if (raw === "jó") return "JOB";
   const n = norm(book);
-  for (const [code, names] of BOOKS) if (names.includes(n)) return code;
+  const compact = n.replace(/\s+/g, "");
+  for (const [code, names] of BOOKS) if (names.includes(n) || names.includes(compact)) return code;
   return null;
 }
 

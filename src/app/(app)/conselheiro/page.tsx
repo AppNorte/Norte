@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Rich } from "@/components/RichText";
 import { SendHorizontal, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { Compass } from "@/components/Compass";
 import { Hero } from "@/components/Hero";
@@ -12,31 +13,6 @@ import { useSync } from "@/store/SyncProvider";
 
 const KEY = "norte:advisor-chat";
 const QUICK = ["Analise meus gastos deste mês", "Como posso economizar mais?", "Monte um plano para minha reserva de emergência", "Estou com dívida no cartão. Por onde começo?"];
-
-/** Markdown simples da resposta (negrito, listas, parágrafos) sem HTML cru. */
-function Rich({ text }: { text: string }) {
-  const inline = (t: string) => t.split(/(\*\*[^*]+\*\*)/g).map((p, i) => (p.startsWith("**") && p.endsWith("**") ? <b key={i}>{p.slice(2, -2)}</b> : <Fragment key={i}>{p}</Fragment>));
-  const blocks: React.ReactNode[] = [];
-  let list: string[] = [];
-  const flush = () => {
-    if (list.length) blocks.push(<ul key={`l${blocks.length}`}>{list.map((li, i) => <li key={i}>{inline(li)}</li>)}</ul>);
-    list = [];
-  };
-  for (const raw of text.split("\n")) {
-    const line = raw.trim();
-    const m = /^(?:[-•*]|\d+[.)])\s+(.*)$/.exec(line);
-    if (m) {
-      list.push(m[1]);
-      continue;
-    }
-    flush();
-    if (!line) continue;
-    const h = /^#{1,4}\s+(.*)$/.exec(line);
-    blocks.push(h ? <p key={`p${blocks.length}`}><b>{inline(h[1])}</b></p> : <p key={`p${blocks.length}`}>{inline(line)}</p>);
-  }
-  flush();
-  return <div className="rich">{blocks}</div>;
-}
 
 export default function Conselheiro() {
   const { s, mutate } = useAppState();

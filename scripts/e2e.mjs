@@ -565,6 +565,57 @@ try {
   check("Conselheiro: dados financeiros disponíveis para o resumo", snap);
   await page.unroute("**/functions/v1/advisor");
 
+  // ---------- Registro do dia, família, igreja, Bíblia e relatório ----------
+  const life = () => page.evaluate(() => JSON.parse(localStorage.getItem("norte:v1")).life);
+  await page.goto(`${BASE}/registro`);
+  await page.getByLabel("Nome da pessoa").fill("Pessoa Teste");
+  await page.getByLabel("Relação").fill("filho");
+  await page.getByRole("button", { name: "Adicionar pessoa" }).click();
+  await page.getByRole("button", { name: "Somar 30 minutos com Pessoa Teste" }).click();
+  check("Registro: tempo com a família por pessoa", await page.getByText("30 min hoje").isVisible());
+  await page.getByRole("button", { name: /Trabalho/ }).first().click();
+  await page.getByRole("button", { name: "Nota 4" }).click();
+  await page.getByPlaceholder(/jantar com a família/).fill("Culto em família");
+  await page.waitForTimeout(1200);
+  const lf = await life();
+  const dayOk = lf.days.some((d) => d.areas.some((a) => a.key === "trabalho") && d.rating === 4 && d.highlight === "Culto em família");
+  check("Registro: como foi o dia (áreas, nota, gratidão) salva sozinho", dayOk && lf.familyTime.length === 1, JSON.stringify(lf.days));
+  await page.goto(`${BASE}/hoje`);
+  check("Hoje: registro do dia aparece com a família", await page.getByText(/Tempo com a família registrado|Falta registrar/).isVisible());
+  // Igreja
+  await page.goto(`${BASE}/igreja`);
+  await page.getByRole("button", { name: "Registrar culto" }).click();
+  const dlgC = page.getByRole("dialog");
+  await dlgC.getByPlaceholder("Nome da igreja").fill("Igreja Exemplo");
+  await dlgC.getByPlaceholder("Quem pregou").fill("Pr. Exemplo");
+  await dlgC.getByPlaceholder("Ex.: A fé que vence").fill("O amor de Deus");
+  await dlgC.getByPlaceholder("Ex.: João 3:16-21").fill("João 3:16-21");
+  await dlgC.getByPlaceholder(/Pontos principais/).fill("Deus amou o mundo.");
+  await dlgC.getByPlaceholder("https://youtube.com/…").fill("https://exemplo.com/video");
+  const ytBlocked = await dlgC.getByRole("button", { name: /Registrar culto/ }).isDisabled();
+  await dlgC.getByPlaceholder("https://youtube.com/…").fill("https://youtu.be/abc123");
+  await dlgC.getByRole("button", { name: /Registrar culto/ }).click();
+  const read = page.getByRole("link", { name: "Ler João 3:16-21" });
+  check("Igreja: culto com pastor, palavra, passagem e YouTube", ytBlocked && (await read.getAttribute("href"))?.includes("/biblia?b=JHN&c=3&v=16-21") && (await page.getByRole("link", { name: /Assistir/ }).isVisible()));
+  await read.click();
+  await page.locator(".verses p.marked").first().waitFor({ timeout: 15000 });
+  check("Bíblia: abre a passagem dentro do NORTE com os versículos marcados", (await page.locator(".verses p.marked").count()) === 6 && (await page.getByRole("heading", { name: "João 3" }).isVisible()));
+  await page.getByLabel("Tradução").selectOption("livre");
+  await page.locator(".verses p").first().waitFor();
+  await page.getByRole("button", { name: "Próximo capítulo" }).click();
+  await page.getByRole("heading", { name: "João 4" }).waitFor();
+  check("Bíblia: troca de tradução e navegação entre capítulos", (await page.locator(".bible-credit").textContent())?.includes("Bíblia Livre"));
+  // Relatório (IA não ligada: mostra os números do mês)
+  await page.route("**/functions/v1/advisor", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ configured: false, limit: 40 }) }));
+  await page.goto(`${BASE}/relatorio`);
+  await page.getByText("Números do mês").waitFor();
+  await page.getByRole("button", { name: "Próximo mês" }).click().catch(() => {});
+  check("Relatório: números do mês sem IA e aviso da IA", (await page.getByText(/A IA ainda não foi ligada/).isVisible()) && (await page.getByText(/Cultos · capítulos/).isVisible()));
+  await page.unroute("**/functions/v1/advisor");
+  // Aviso da família nas configurações
+  await page.goto(`${BASE}/avisos`);
+  check("Avisos: lembrete do tempo com a família", await page.getByRole("switch", { name: "Lembrar de registrar o tempo com a família" }).isVisible());
+
   // ---------- Avisos e Google Agenda ----------
   await page.goto(`${BASE}/financas`);
   await page.getByRole("button", { name: "Novo lançamento" }).click();
@@ -648,7 +699,7 @@ try {
   // ---------- 360px ----------
   await page.setViewportSize({ width: 360, height: 780 });
   let narrow = true;
-  for (const url of ["/hoje", "/financas", "/financas/transacoes", "/financas/contas", "/financas/cartoes", "/financas/orcamentos", "/financas/objetivos", "/financas/calendario", "/financas/relatorios", "/casa", "/mais", "/rotina", "/leitura", "/familia", "/meu-dia", "/assistente", "/conta", "/fe", "/metas", "/perfil", "/avisos", "/agenda", "/aprender", "/conselheiro"]) {
+  for (const url of ["/hoje", "/financas", "/financas/transacoes", "/financas/contas", "/financas/cartoes", "/financas/orcamentos", "/financas/objetivos", "/financas/calendario", "/financas/relatorios", "/casa", "/mais", "/rotina", "/leitura", "/familia", "/meu-dia", "/assistente", "/conta", "/fe", "/metas", "/perfil", "/avisos", "/agenda", "/aprender", "/conselheiro", "/registro", "/igreja", "/biblia", "/relatorio"]) {
     await page.goto(`${BASE}${url}`);
     await page.locator(".sheet").waitFor();
     const ok = await noHorizontalScroll(page);
@@ -671,7 +722,7 @@ try {
   check("Computador: janela centralizada", Boolean(box && box.y >= 20 && box.y + box.height <= 780 && Math.abs(box.x + box.width / 2 - 640) < 4), JSON.stringify(box));
   await page.keyboard.press("Escape");
   let wide = true;
-  for (const url of ["/hoje", "/financas", "/financas/transacoes", "/financas/cartoes", "/financas/relatorios", "/casa", "/rotina", "/mais", "/leitura", "/assistente", "/conta", "/avisos", "/metas", "/agenda", "/aprender"]) {
+  for (const url of ["/hoje", "/financas", "/financas/transacoes", "/financas/cartoes", "/financas/relatorios", "/casa", "/rotina", "/mais", "/leitura", "/assistente", "/conta", "/avisos", "/metas", "/agenda", "/aprender", "/registro", "/biblia", "/igreja"]) {
     await page.goto(`${BASE}${url}`);
     await page.locator(".sheet").waitFor();
     const ok = await noHorizontalScroll(page);

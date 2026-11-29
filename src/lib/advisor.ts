@@ -97,3 +97,19 @@ export async function askAdvisor(question: string, history: AdvisorTurn[], snaps
   if (!r.ok || !j.answer) throw new Error(j.error || "A IA não respondeu agora. Tente de novo.");
   return { answer: j.answer, remaining: j.remaining };
 }
+
+/** Relatório do mês com IA: finanças + vida (família, dias, igreja, leitura bíblica). */
+export async function askReport(month: string, nextLabel: string, snapshot: unknown): Promise<{ answer: string; remaining?: number }> {
+  const sb = getSupabase();
+  const { data } = (await sb?.auth.getSession()) ?? { data: { session: null } };
+  if (!data.session) throw new Error("Entre na sua conta do NORTE (Mais → Conta e backup) para gerar o relatório.");
+  const r = await fetch(`${URL_BASE}/functions/v1/advisor`, {
+    method: "POST",
+    headers: { apikey: KEY, authorization: `Bearer ${data.session.access_token}`, "content-type": "application/json" },
+    body: JSON.stringify({ mode: "report", month, next: nextLabel, snapshot }),
+    signal: AbortSignal.timeout(180_000),
+  });
+  const j = (await r.json().catch(() => ({}))) as { answer?: string; remaining?: number; error?: string };
+  if (!r.ok || !j.answer) throw new Error(j.error || "A IA não respondeu agora. Tente de novo.");
+  return { answer: j.answer, remaining: j.remaining };
+}

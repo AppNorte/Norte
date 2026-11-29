@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDays, CalendarPlus, ChevronRight, GraduationCap, Sparkles, Wallet } from "lucide-react";
+import { BookOpen, CalendarDays, CalendarPlus, ChevronRight, GraduationCap, Heart, Sparkles, Wallet } from "lucide-react";
+import { familyMinutes, missingFamily, reminderMembers } from "@/lib/life";
+import { bibleStatus } from "@/store/logic";
+import { usfmFor } from "@/lib/bibleLinks";
 import { Hero } from "@/components/Hero";
 import { Card, CardHead, Check, Cta, HeadLink, useToast } from "@/components/ui";
 import { DAILY_VERSES, pickByDay } from "@/lib/content";
@@ -30,6 +33,11 @@ export default function Hoje() {
   const billsToday = bills.filter((b) => b.date <= today);
   const sum = monthSummary(f, monthOf(today), today);
   const lesson = lessonOfDay(today);
+  const famMembers = reminderMembers(s);
+  const famMissing = missingFamily(s, today);
+  const famMins = [...familyMinutes(s, today).values()].reduce((a, v) => a + v, 0);
+  const bible = bibleStatus(s, today);
+  const bibleCode = usfmFor(s.bible.book);
 
   // Mensagem ligada ao dia: contas vencendo → mordomia; dia cheio → tempo/paz; senão a mensagem do dia.
   const theme: Theme | undefined = billsToday.length ? "financas" : todayEvents.length >= 3 ? "tempo" : undefined;
@@ -89,6 +97,32 @@ export default function Hoje() {
             </>
           )}
         </Card>
+
+        <Link href="/registro" className="card hoje-reg">
+          <span className="daily-kicker">
+            <Heart size={15} /> Registro de hoje
+          </span>
+          {famMembers.length === 0 ? (
+            <b>Registre o tempo com a família e como foi o seu dia</b>
+          ) : famMissing.length === 0 ? (
+            <b>Tempo com a família registrado ✓ ({famMins} min)</b>
+          ) : (
+            <b>Falta registrar o tempo com {famMissing.map((m) => m.name).join(", ")}</b>
+          )}
+          <small>Trabalho, família, comunhão com Deus, igreja… Toque para registrar.</small>
+        </Link>
+
+        {bibleCode && !bible.finished && (
+          <Link href="/biblia" className="card hoje-reg">
+            <span className="daily-kicker">
+              <BookOpen size={15} /> Bíblia
+            </span>
+            <b>
+              {bible.completedToday ? `${bible.todayLabel} ✓ lido hoje` : `Leitura de hoje: ${bible.todayLabel}`}
+            </b>
+            <small>Toque para ler dentro do NORTE.</small>
+          </Link>
+        )}
 
         <Card>
           <CardHead title="Contas" sub={bills.length ? "Vencidas, de hoje e dos próximos 3 dias." : undefined} icon={<Wallet size={26} />} action={<HeadLink href="/financas">Finanças</HeadLink>} />

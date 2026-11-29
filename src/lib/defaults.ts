@@ -1,4 +1,4 @@
-import type { CalendarState, FaithState, GrowthState, LearnState, MeProfile, PantryState } from "./types";
+import type { LifeState, CalendarState, FaithState, GrowthState, LearnState, MeProfile, PantryState } from "./types";
 
 export function defaultPantry(): PantryState {
   return { items: [], shopping: [], prices: [] };
@@ -22,4 +22,8 @@ export function defaultCalendar(): CalendarState {
 
 export function defaultLearn(): LearnState {
   return { read: [], books: {} };
+}
+
+export function defaultLife(): LifeState {
+  return { familyTime: [], days: [], services: [], reports: [], familyReminder: { enabled: true, hour: 21, memberIds: null } };
 }

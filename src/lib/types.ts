@@ -454,6 +454,51 @@ export interface AppState {
   growth: GrowthState;
   calendar: CalendarState;
   learn: LearnState;
+  life: LifeState;
+}
+
+// ---------- Registro da vida: família, dia, igreja, relatórios ----------
+
+export interface FamilyTimeLog {
+  id: string;
+  date: string; // YYYY-MM-DD
+  memberId: string; // pessoa de Família
+  minutes: number;
+  activity: string; // o que fizeram juntos
+}
+
+export type DayAreaKey = "trabalho" | "familia" | "comunhao" | "igreja" | "saude" | "estudo" | "descanso" | "servico" | "outro";
+
+export interface DayLog {
+  date: string; // YYYY-MM-DD
+  areas: { key: DayAreaKey; hours: number | null; note: string }[];
+  rating: number | null; // como foi o dia (1–5)
+  highlight: string; // o melhor do dia / gratidão
+}
+
+export interface ChurchService {
+  id: string;
+  date: string;
+  church: string;
+  preacher: string; // pastor / pregador
+  theme: string; // tema / palavra
+  passage: string; // passagem bíblica (ex.: João 3:16-21)
+  notes: string; // o que o pastor falou / aprendizados
+  youtube: string | null;
+}
+
+export interface MonthlyReport {
+  month: string; // YYYY-MM
+  text: string;
+  createdAt: string;
+}
+
+export interface LifeState {
+  familyTime: FamilyTimeLog[];
+  days: DayLog[];
+  services: ChurchService[];
+  reports: MonthlyReport[];
+  familyReminder: { enabled: boolean; hour: number; memberIds: string[] | null }; // null = todas as pessoas de Família
 }
 
 // ---------- Agenda (Google Agenda) ----------

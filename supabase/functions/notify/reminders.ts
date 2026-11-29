@@ -23,6 +23,11 @@ export interface ReminderState {
   books?: { title: string; status: string }[];
   routine?: { active: boolean; kind?: string }[];
   priorities?: { date: string; status: string }[];
+  family?: { id: string; name: string; sortOrder: number }[];
+  life?: {
+    familyTime?: { date: string; memberId: string }[];
+    familyReminder?: { enabled: boolean; hour: number; memberIds: string[] | null };
+  };
 }
 
 export interface ReminderPrefs {
@@ -175,4 +180,28 @@ export function buildNotifications(s: ReminderState, today: string, prefs: Remin
   }
 
   return out;
+}
+
+/** Último horário em que o aviso da família pode repetir (23h). */
+export const FAMILY_LAST_HOUR = 23;
+
+/**
+ * Aviso da noite: quem ainda não teve tempo registrado hoje.
+ * Vale do horário escolhido até as 23h (o servidor envia no máximo um por hora).
+ */
+export function familyReminder(s: ReminderState, today: string, hour: number): PushMessage | null {
+  const cfg = s.life?.familyReminder ?? { enabled: true, hour: 21, memberIds: null };
+  if (!cfg.enabled || hour < cfg.hour || hour > FAMILY_LAST_HOUR) return null;
+  const people = [...(s.family ?? [])].sort((a, b) => a.sortOrder - b.sortOrder).filter((m) => !cfg.memberIds || cfg.memberIds.includes(m.id));
+  if (!people.length) return null;
+  const done = new Set((s.life?.familyTime ?? []).filter((l) => l.date === today).map((l) => l.memberId));
+  const missing = people.filter((m) => !done.has(m.id)).map((m) => m.name);
+  if (!missing.length) return null;
+  const names = missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(", ")} e ${missing[missing.length - 1]}`;
+  return {
+    title: "Tempo com a família",
+    body: `Você ainda não registrou o tempo com ${names} hoje. Como foi?`,
+    url: "/registro/",
+    tag: `familia-${today}`,
+  };
 }

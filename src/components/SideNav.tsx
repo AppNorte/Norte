@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { BellRing, BookOpen, CalendarClock, CalendarDays, Cloud, Flame, GraduationCap, House, Settings, ShoppingBasket, Target, UserRound, Users, Wallet, ListChecks } from "lucide-react";
+import { Heart, Church, FileText, BellRing, BookOpen, CalendarClock, CalendarDays, Cloud, Flame, GraduationCap, House, Settings, ShoppingBasket, Target, UserRound, Users, Wallet, ListChecks } from "lucide-react";
 import { Compass } from "./Compass";
 import { SettingsSheet } from "./SettingsSheet";
 import { useAppState } from "@/store/StoreProvider";
@@ -23,6 +23,10 @@ export function SideNav() {
     { href: "/aprender", label: "Aprender", Icon: GraduationCap },
   ];
   const more = [
+    { href: "/registro", label: "Registro do dia", Icon: Heart },
+    { href: "/biblia", label: "Bíblia", Icon: BookOpen },
+    { href: "/igreja", label: "Igreja", Icon: Church },
+    { href: "/relatorio", label: "Relatório do mês", Icon: FileText },
     { href: "/avisos", label: "Avisos", Icon: BellRing },
     { href: "/fe", label: s.me.faith === "nenhuma" ? "Força diária" : "Fé e força", Icon: Flame },
     { href: "/perfil", label: "Meu perfil", Icon: UserRound },

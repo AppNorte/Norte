@@ -1,6 +1,6 @@
 import type { AppState } from "@/lib/types";
 import { defaultFinance } from "@/lib/finance/defaults";
-import { defaultCalendar, defaultFaith, defaultGrowth, defaultLearn, defaultMe, defaultPantry } from "@/lib/defaults";
+import { defaultCalendar, defaultFaith, defaultGrowth, defaultLearn, defaultLife, defaultMe, defaultPantry } from "@/lib/defaults";
 
 /** Converte qualquer versão salva para a atual, preenchendo o que faltar. */
 export function migrate(raw: unknown): AppState | null {
@@ -16,6 +16,7 @@ export function migrate(raw: unknown): AppState | null {
   out.growth = { ...defaultGrowth(), ...(s.growth ?? {}) };
   out.calendar = { ...defaultCalendar(), ...(s.calendar ?? {}) };
   out.learn = { ...defaultLearn(), ...(s.learn ?? {}) };
+  out.life = { ...defaultLife(), ...(s.life ?? {}) };
   out.version = 2;
   out.updatedAt = typeof s.updatedAt === "number" ? s.updatedAt : 0;
   return out;

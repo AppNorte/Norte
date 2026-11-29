@@ -38,6 +38,32 @@ Como responder:
 
 type Turn = { role: "user" | "assistant"; content: string };
 
+// Relatório do mês: mesmo conselheiro, com um roteiro fixo de seções.
+function reportPrompt(month: string, next: string, snapshot: string) {
+  return `Escreva o RELATÓRIO MENSAL de ${month} a partir dos dados abaixo (finanças, família, registro dos dias, igreja e leitura bíblica).
+
+Dados do mês (resumo gerado pelo app, valores em R$):
+${snapshot}
+
+Estrutura (use estes títulos, em markdown simples com ## e listas):
+## Resumo do mês
+3 a 4 frases sobre como foi o mês no geral.
+## Finanças
+O que foi bem e o que preocupa, com os números (receitas, despesas, economia, categorias que pesaram, cartões, contas).
+## Família
+Tempo com cada pessoa (minutos e dias), o que fizeram, e quem precisa de mais atenção.
+## Vida espiritual
+Cultos (palavras e passagens), leitura bíblica e comunhão com Deus.
+## Trabalho e dia a dia
+O que os registros dos dias mostram (áreas, horas, nota média, destaques).
+## Para ${next}: o que mudar
+De 3 a 5 mudanças concretas e mensuráveis (ex.: "registrar 30 min com cada filho por dia", "limitar delivery a R$ 200").
+## Versículo para ${next}
+Só a referência e uma frase curta de aplicação.
+
+Regras: até cerca de 550 palavras. Não invente dados; se uma área não tem registro, diga que faltou registrar e sugira começar. Tom de amigo sábio e cristão, sem julgamento.`;
+}
+
 async function useQuota(userId: string): Promise<number> {
   const day = new Date().toISOString().slice(0, 10);
   const { data } = await admin.from("ai_usage").select("count").eq("user_id", userId).eq("day", day).maybeSingle();
@@ -56,9 +82,10 @@ Deno.serve(async (req) => {
   const { data: u } = await admin.auth.getUser(token);
   if (!u?.user) return json({ error: "Entre na sua conta do NORTE para usar o conselheiro." }, 401);
 
-  const body = (await req.json().catch(() => ({}))) as { question?: string; history?: Turn[]; snapshot?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { question?: string; history?: Turn[]; snapshot?: unknown; mode?: string; month?: string; next?: string };
+  const isReport = body.mode === "report";
   const question = (body.question ?? "").toString().trim().slice(0, 2000);
-  if (!question) return json({ error: "Escreva a sua pergunta." }, 400);
+  if (!question && !isReport) return json({ error: "Escreva a sua pergunta." }, 400);
   const remaining = await useQuota(u.user.id);
   if (remaining < 0) return json({ error: `Você usou as ${DAILY_LIMIT} perguntas de hoje. Volte amanhã!` }, 429);
 
@@ -68,7 +95,12 @@ Deno.serve(async (req) => {
     .map((t) => ({ role: t.role, content: t.content.slice(0, 4000) }));
   // A conversa precisa começar com o usuário.
   while (history.length && history[0].role !== "user") history.shift();
-  const snapshot = JSON.stringify(body.snapshot ?? {}).slice(0, 20_000);
+  const snapshot = JSON.stringify(body.snapshot ?? {}).slice(0, isReport ? 40_000 : 20_000);
+  const month = /^\d{4}-\d{2}$/.test(body.month ?? "") ? body.month! : "este mês";
+  const next = (body.next ?? "o próximo mês").toString().slice(0, 30);
+  const userContent = isReport
+    ? reportPrompt(month, next, snapshot)
+    : `Meus números (resumo gerado pelo app, valores em R$):\n${snapshot}\n\nPergunta: ${question}`;
 
   try {
     const res = await anthropic.beta.messages.create({
@@ -78,7 +110,7 @@ Deno.serve(async (req) => {
       fallbacks: "default",
       output_config: { effort: "medium" },
       system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
-      messages: [...history, { role: "user", content: `Meus números (resumo gerado pelo app, valores em R$):\n${snapshot}\n\nPergunta: ${question}` }],
+      messages: isReport ? [{ role: "user", content: userContent }] : [...history, { role: "user", content: userContent }],
     });
     if (res.stop_reason === "refusal") return json({ answer: "Não consigo ajudar com esse pedido. Que tal reformular a pergunta sobre suas finanças?", remaining });
     const answer = res.content

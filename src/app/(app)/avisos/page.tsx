@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BellRing, CalendarPlus, Send } from "lucide-react";
+import { BellRing, CalendarPlus, Heart, Send } from "lucide-react";
+import { reminderMembers } from "@/lib/life";
 import { Hero } from "@/components/Hero";
 import { Card, CardHead, Field, Toggle, useToast } from "@/components/ui";
 import { upcomingMessages } from "@/components/PushRefresher";
@@ -17,7 +18,7 @@ import { syncConfigured, useSync } from "@/store/SyncProvider";
 const HOURS = Array.from({ length: 18 }, (_, i) => i + 5); // 5h às 22h
 
 export default function Avisos() {
-  const { s } = useAppState();
+  const { s, mutate } = useAppState();
   const sync = useSync();
   const toast = useToast();
   const today = toDateKey();
@@ -152,6 +153,65 @@ export default function Avisos() {
             <p className="empty" role="alert" style={{ marginTop: 12 }}>
               {err}
             </p>
+          )}
+        </Card>
+
+        <Card>
+          <CardHead title="Tempo com a família" sub="Se faltar registrar alguém, o NORTE avisa à noite e repete a cada hora até as 23h." icon={<Heart size={26} />} />
+          <label className="row" style={{ cursor: "pointer" }}>
+            <span className="row-main" style={{ fontSize: 15.5 }}>
+              Lembrar de registrar
+              <small>{s.family.length ? `${reminderMembers(s).map((m) => m.name).join(", ") || "ninguém escolhido"}` : "Adicione as pessoas em Registro do dia"}</small>
+            </span>
+            <Toggle
+              checked={s.life.familyReminder.enabled}
+              onChange={() => mutate((d) => void (d.life.familyReminder.enabled = !d.life.familyReminder.enabled))}
+              label="Lembrar de registrar o tempo com a família"
+            />
+          </label>
+          {s.life.familyReminder.enabled && (
+            <>
+              <Field label="A partir de que horas">
+                <select className="select" value={s.life.familyReminder.hour} onChange={(e) => mutate((d) => void (d.life.familyReminder.hour = Number(e.target.value)))}>
+                  {[17, 18, 19, 20, 21, 22, 23].map((h) => (
+                    <option key={h} value={h}>
+                      {h}:00
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {s.family.length > 0 && (
+                <Field label="Pessoas" group>
+                  <div className="chips">
+                    {[...s.family]
+                      .sort((a, b) => a.sortOrder - b.sortOrder)
+                      .map((m) => {
+                        const ids = s.life.familyReminder.memberIds;
+                        const on = !ids || ids.includes(m.id);
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            className="chip"
+                            aria-pressed={on}
+                            onClick={() =>
+                              mutate((d) => {
+                                const all = d.family.map((x) => x.id);
+                                const cur = d.life.familyReminder.memberIds ?? all;
+                                const next = on ? cur.filter((x) => x !== m.id) : [...cur, m.id];
+                                d.life.familyReminder.memberIds = next.length === all.length ? null : next;
+                              })
+                            }
+                          >
+                            {m.name}
+                          </button>
+                        );
+                      })}
+                  </div>
+                </Field>
+              )}
+              {status !== "on" && <p className="field-hint">Ligue “Receber avisos neste aparelho” acima para o aviso chegar no celular.</p>}
+            </>
           )}
         </Card>
 

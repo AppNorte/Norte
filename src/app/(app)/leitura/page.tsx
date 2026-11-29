@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, BookOpen, ChevronRight, ExternalLink, FileText, Layers, Plus, SquarePen, Trash2 } from "lucide-react";
 import { Hero } from "@/components/Hero";
@@ -82,6 +83,11 @@ export default function Leitura() {
               {bible.done} de {bible.total} capítulos
             </span>
           </div>
+          {bibleUrl && !bible.finished && (
+            <Link className="btn sm primary read-out" href="/biblia">
+              <BookOpen size={16} /> Ler {bible.todayLabel} no NORTE
+            </Link>
+          )}
           {bibleUrl && !bible.finished && (
             <a className="btn sm read-out" href={bibleUrl} target="_blank" rel="noopener noreferrer">
               <ExternalLink size={16} /> Ler {bible.todayLabel} no app da Bíblia ({s.bible.version ?? "NVI"})

@@ -1,0 +1,13 @@
+Textos bíblicos incluídos no NORTE (sem alterações), obtidos em eBible.org:
+
+nbv/ — Biblica® Open Nova Bíblia Viva™
+Copyright © 2007, 2010 by Biblica, Inc. Licença Creative Commons Atribuição-CompartilhaIgual 4.0 Internacional (CC BY-SA 4.0): https://creativecommons.org/licenses/by-sa/4.0
+A obra original está disponível gratuitamente em www.biblica.com e open.bible.
+“Biblica” é uma marca registrada no Escritório de Patentes e Marcas dos Estados Unidos por Biblica, Inc. Usado com permissão.
+Os arquivos JSON deste diretório apenas reorganizam o texto por livro e capítulo, sem mudar o conteúdo.
+
+livre/ — Bíblia Livre
+Copyright © 2018 Diego Santos, Mario Sérgio e Marco Teles (http://sites.google.com/site/biblialivre/).
+Licença Creative Commons Atribuição 3.0 Brasil (CC BY 3.0 BR): http://creativecommons.org/licenses/by/3.0/br/
+
+Gerado com scripts/build-bible.mjs a partir dos arquivos "VPL" do eBible.org.

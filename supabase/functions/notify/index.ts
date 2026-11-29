@@ -7,7 +7,7 @@
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import ICAL from "npm:ical.js@2.1.0";
-import { buildNotifications, DEFAULT_PREFS, localNow, type DayEvent, type DayMessage, type PushMessage, type ReminderPrefs, type ReminderState } from "./reminders.ts";
+import { buildNotifications, DEFAULT_PREFS, familyReminder, localNow, type DayEvent, type DayMessage, type PushMessage, type ReminderPrefs, type ReminderState } from "./reminders.ts";
 import { expandAgenda, validIcsUrl } from "./agenda.ts";
 
 /** Compromissos de hoje no Google Agenda do usuário (se ele conectou). Falhas não impedem os outros avisos. */
@@ -48,6 +48,7 @@ interface SubRow {
   prefs: Partial<ReminderPrefs> & { messages?: DayMessage[] };
   tz: string;
   last_sent: string | null;
+  last_evening: string | null; // "AAAA-MM-DD H" do último aviso da família
 }
 
 /** Envia; devolve false se o aparelho não existe mais (inscrição removida). */
@@ -74,22 +75,41 @@ async function runSchedule() {
   const { data: subs, error } = await admin.from("push_subscriptions").select("*");
   if (error) throw error;
   const states = new Map<string, ReminderState | null>();
+  const stateOf = async (userId: string) => {
+    if (!states.has(userId)) {
+      const { data } = await admin.from("app_state").select("data").eq("user_id", userId).maybeSingle();
+      states.set(userId, (data?.data as ReminderState) ?? null);
+    }
+    return states.get(userId) ?? null;
+  };
   let sent = 0;
   for (const sub of (subs ?? []) as SubRow[]) {
     const prefs: ReminderPrefs = { ...DEFAULT_PREFS, ...sub.prefs };
-    const { date, hour } = localNow(sub.tz || "America/Sao_Paulo");
-    if (hour !== prefs.hour || sub.last_sent === date) continue;
-    if (!states.has(sub.user_id)) {
-      const { data } = await admin.from("app_state").select("data").eq("user_id", sub.user_id).maybeSingle();
-      states.set(sub.user_id, (data?.data as ReminderState) ?? null);
+    const tz = sub.tz || "America/Sao_Paulo";
+    const { date, hour } = localNow(tz);
+
+    // Manhã: contas, agenda e mensagem (uma vez por dia, na hora escolhida)
+    if (hour === prefs.hour && sub.last_sent !== date) {
+      await admin.from("push_subscriptions").update({ last_sent: date }).eq("endpoint", sub.endpoint);
+      const state = await stateOf(sub.user_id);
+      if (state) {
+        const events = prefs.agenda !== false ? await todayEvents(state, date, tz) : [];
+        for (const msg of buildNotifications(state, date, prefs, sub.prefs.messages ?? [], events)) {
+          if (!(await send(sub, msg))) break;
+          sent++;
+        }
+      }
     }
-    const state = states.get(sub.user_id);
-    await admin.from("push_subscriptions").update({ last_sent: date }).eq("endpoint", sub.endpoint);
-    if (!state) continue;
-    const events = prefs.agenda !== false ? await todayEvents(state, date, sub.tz || "America/Sao_Paulo") : [];
-    for (const msg of buildNotifications(state, date, prefs, sub.prefs.messages ?? [], events)) {
-      if (!(await send(sub, msg))) break;
-      sent++;
+
+    // Noite: tempo com a família ainda não registrado (repete de hora em hora até as 23h)
+    const slot = `${date} ${hour}`;
+    if (hour >= 12 && sub.last_evening !== slot) {
+      const state = await stateOf(sub.user_id);
+      const msg = state ? familyReminder(state, date, hour) : null;
+      if (msg) {
+        await admin.from("push_subscriptions").update({ last_evening: slot }).eq("endpoint", sub.endpoint);
+        if (await send(sub, msg)) sent++;
+      }
     }
   }
   return sent;
