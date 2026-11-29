@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { Church, Pencil, PlaySquare, Plus, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Church, FileClock, Pencil, PlaySquare, Plus, Trash2 } from "lucide-react";
+import { clearDraft, draftTime, readDraft, useAutoDraft } from "@/lib/draft";
 import { PassagePicker, PassageText } from "@/components/Passage";
 import { Hero } from "@/components/Hero";
 import { Card, CardHead, Cta, Field, Modal, useToast } from "@/components/ui";
@@ -15,12 +16,29 @@ export default function Igreja() {
   const toast = useToast();
   const [edit, setEdit] = useState<ChurchService | "new" | null>(null);
   const [del, setDel] = useState<ChurchService | null>(null);
+  // Rascunho de um culto novo ainda não salvo (lido de novo sempre que a janela fecha)
+  const [pendingDraft, setPendingDraft] = useState<ReturnType<typeof readDraft<ServiceDraft>>>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (edit === null) setPendingDraft(readDraft<ServiceDraft>("culto:novo"));
+  }, [edit]);
   const list = [...s.life.services].sort((a, b) => b.date.localeCompare(a.date));
 
   return (
     <>
       <Hero title="Igreja" sub="Cultos, palavras e o que Deus falou." quote={{ text: "Não deixemos de congregar-nos.", ref: "Hebreus 10:25" }} />
       <div className="sheet">
+        {pendingDraft && (
+          <button type="button" className="card draft-card" onClick={() => setEdit("new")}>
+            <FileClock size={22} aria-hidden="true" />
+            <span>
+              <b>Rascunho de culto</b>
+              <small>
+                {pendingDraft.value.theme || pendingDraft.value.preacher || "Sem título"} · guardado às {draftTime(pendingDraft.savedAt)}. Toque para continuar.
+              </small>
+            </span>
+          </button>
+        )}
         {list.length === 0 && (
           <Card>
             <CardHead title="Nenhum culto registrado" icon={<Church size={26} />} />
@@ -94,17 +112,52 @@ export default function Igreja() {
   );
 }
 
+interface ServiceDraft {
+  date: string;
+  church: string;
+  preacher: string;
+  theme: string;
+  passages: string[];
+  notes: string;
+  yt: string;
+}
+
 function ServiceForm({ service, onClose }: { service?: ChurchService; onClose: () => void }) {
   const { s, mutate } = useAppState();
   const toast = useToast();
   const last = [...s.life.services].sort((a, b) => b.date.localeCompare(a.date))[0];
-  const [date, setDate] = useState(service?.date ?? toDateKey());
-  const [church, setChurch] = useState(service?.church ?? last?.church ?? "");
-  const [preacher, setPreacher] = useState(service?.preacher ?? "");
-  const [theme, setTheme] = useState(service?.theme ?? "");
-  const [passages, setPassages] = useState<string[]>(service ? servicePassages(service) : []);
-  const [notes, setNotes] = useState(service?.notes ?? "");
-  const [yt, setYt] = useState(service?.youtube ?? "");
+  // Rascunho automático: o que está sendo escrito fica guardado neste aparelho até salvar ou descartar.
+  const draftKey = `culto:${service?.id ?? "novo"}`;
+  const [original] = useState<ServiceDraft>(() => ({
+    date: service?.date ?? toDateKey(),
+    church: service?.church ?? last?.church ?? "",
+    preacher: service?.preacher ?? "",
+    theme: service?.theme ?? "",
+    passages: service ? servicePassages(service) : [],
+    notes: service?.notes ?? "",
+    yt: service?.youtube ?? "",
+  }));
+  const [restored, setRestored] = useState(() => readDraft<ServiceDraft>(draftKey));
+  const init = restored?.value ?? original;
+  const [date, setDate] = useState(init.date);
+  const [church, setChurch] = useState(init.church);
+  const [preacher, setPreacher] = useState(init.preacher);
+  const [theme, setTheme] = useState(init.theme);
+  const [passages, setPassages] = useState<string[]>(init.passages);
+  const [notes, setNotes] = useState(init.notes);
+  const [yt, setYt] = useState(init.yt);
+  const savedAt = useAutoDraft<ServiceDraft>(draftKey, { date, church, preacher, theme, passages, notes, yt }, original);
+  const discard = () => {
+    clearDraft(draftKey);
+    setRestored(null);
+    setDate(original.date);
+    setChurch(original.church);
+    setPreacher(original.preacher);
+    setTheme(original.theme);
+    setPassages(original.passages);
+    setNotes(original.notes);
+    setYt(original.yt);
+  };
   const [confirmDel, setConfirmDel] = useState(false);
   const ytOk = !yt.trim() || Boolean(youtubeUrl(yt));
   const preachers = [...new Set(s.life.services.map((x) => x.preacher).filter(Boolean))].slice(0, 8);
@@ -115,10 +168,21 @@ function ServiceForm({ service, onClose }: { service?: ChurchService; onClose: (
         e.preventDefault();
         if (!ytOk) return;
         mutate((d) => saveService(d, { id: service?.id, date, church, preacher, theme, passages, notes, youtube: yt.trim() ? youtubeUrl(yt) : null }));
+        clearDraft(draftKey);
         toast(service ? "Culto atualizado." : "Culto registrado. Que a palavra frutifique!");
         onClose();
       }}
     >
+      {restored && (
+        <div className="note draft-note">
+          <span>
+            <FileClock size={16} aria-hidden="true" /> Rascunho recuperado (guardado às {draftTime(restored.savedAt)}).
+          </span>
+          <button type="button" className="btn sm ghost" onClick={discard}>
+            Descartar rascunho
+          </button>
+        </div>
+      )}
       <div className="grid-2">
         <Field label="Data">
           <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
@@ -151,6 +215,7 @@ function ServiceForm({ service, onClose }: { service?: ChurchService; onClose: (
         <input className="input" inputMode="url" autoCapitalize="none" value={yt} onChange={(e) => setYt(e.target.value)} placeholder="https://youtube.com/…" />
         {!ytOk && <small className="field-hint neg">Use um link do YouTube (youtube.com ou youtu.be).</small>}
       </Field>
+      <p className="draft-status" aria-live="polite">{savedAt ? `Rascunho salvo automaticamente às ${draftTime(savedAt)}` : "O rascunho é salvo automaticamente enquanto você escreve."}</p>
       <button type="submit" className="btn primary block" disabled={!ytOk}>
         <Plus size={18} /> {service ? "Salvar alterações" : "Registrar culto"}
       </button>

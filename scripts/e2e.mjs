@@ -635,6 +635,22 @@ try {
   const gone = (await page.getByText("O amor de Deus (editado)").count()) === 0;
   await page.locator(".toast").getByRole("button", { name: "Desfazer" }).click();
   check("Igreja: editar e apagar culto (com desfazer)", edited && gone && (await page.getByText("O amor de Deus (editado)").isVisible()));
+  // Rascunho automático: escreve, fecha sem salvar, recupera e descarta
+  await page.getByRole("button", { name: "Registrar culto" }).click();
+  await page.getByRole("dialog").getByPlaceholder("Ex.: A fé que vence").fill("Rascunho do culto");
+  await page.getByRole("dialog").getByPlaceholder(/Pontos principais/).fill("Anotação ainda não salva");
+  await page.getByRole("dialog").getByText(/Rascunho salvo automaticamente/).waitFor({ timeout: 5000 });
+  await page.keyboard.press("Escape");
+  await page.getByText("Rascunho de culto").click();
+  const restoredDraft =
+    (await page.getByRole("dialog").getByText(/Rascunho recuperado/).isVisible()) &&
+    (await page.getByRole("dialog").getByPlaceholder("Ex.: A fé que vence").inputValue()) === "Rascunho do culto" &&
+    (await page.getByRole("dialog").getByPlaceholder(/Pontos principais/).inputValue()) === "Anotação ainda não salva";
+  await page.getByRole("dialog").getByRole("button", { name: "Descartar rascunho" }).click();
+  const discarded = (await page.getByRole("dialog").getByPlaceholder("Ex.: A fé que vence").inputValue()) === "";
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(800);
+  check("Igreja: rascunho salvo automaticamente, recuperado e descartado", restoredDraft && discarded && (await page.getByText("Rascunho de culto").count()) === 0);
   await read.click();
   await page.locator(".verses p.marked").first().waitFor({ timeout: 15000 });
   check("Bíblia: abre a passagem dentro do NORTE com os versículos marcados", (await page.locator(".verses p.marked").count()) === 6 && (await page.getByRole("heading", { name: "João 3" }).isVisible()));

@@ -5590,3 +5590,37 @@ details.stored > summary {
   color: #b23a3a;
 }
 .fam-log-btns { display: flex; gap: 2px; }
+
+/* Rascunho automático */
+.draft-note {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.draft-note span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.draft-status {
+  margin: 4px 0 10px;
+  font-size: 13px;
+  color: var(--text-2);
+  text-align: center;
+}
+
+.draft-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  border: 1.5px dashed var(--green-soft);
+}
+
+.draft-card small {
+  display: block;
+  color: var(--text-2);
+}
