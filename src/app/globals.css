@@ -5578,3 +5578,15 @@ details.stored > summary {
 .passage-picker .btn {
   width: 100%;
 }
+
+.service-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.danger-chip {
+  color: #b23a3a;
+}
+.fam-log-btns { display: flex; gap: 2px; }

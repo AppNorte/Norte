@@ -39,6 +39,13 @@ export function addFamilyTime(s: AppState, memberId: string, minutes: number, da
   s.life.familyTime.push({ id: uid(), date, memberId, minutes: Math.max(1, Math.round(minutes)), activity: activity.trim() });
 }
 
+export function updateFamilyTime(s: AppState, id: string, patch: { minutes?: number; activity?: string }) {
+  const l = s.life.familyTime.find((x) => x.id === id);
+  if (!l) return;
+  if (patch.minutes != null) l.minutes = Math.max(1, Math.round(patch.minutes));
+  if (patch.activity != null) l.activity = patch.activity.trim();
+}
+
 export function removeFamilyTime(s: AppState, id: string) {
   s.life.familyTime = s.life.familyTime.filter((l) => l.id !== id);
 }

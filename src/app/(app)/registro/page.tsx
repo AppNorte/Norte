@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Church, Heart, Plus, Star, Trash2, UserPlus } from "lucide-react";
+import { Church, Heart, Pencil, Plus, Star, Trash2, UserPlus } from "lucide-react";
 import { Hero } from "@/components/Hero";
 import { Card, CardHead, Field, Modal, useToast } from "@/components/ui";
 import { addDays, toDateKey } from "@/lib/dates";
-import { addFamilyMember, addFamilyTime, DAY_AREAS, dayLog, familyMinutes, reminderMembers, removeFamilyTime, saveDayLog } from "@/lib/life";
-import type { DayAreaKey, DayLog, FamilyMember } from "@/lib/types";
+import { addFamilyMember, addFamilyTime, DAY_AREAS, dayLog, familyMinutes, reminderMembers, removeFamilyTime, saveDayLog, updateFamilyTime } from "@/lib/life";
+import type { DayAreaKey, DayLog, FamilyMember, FamilyTimeLog } from "@/lib/types";
 import { useAppState } from "@/store/StoreProvider";
 
 function fmtMin(m: number) {
@@ -23,6 +23,7 @@ export default function Registro() {
   const today = toDateKey();
   const [date, setDate] = useState(today);
   const [detail, setDetail] = useState<FamilyMember | null>(null);
+  const [editLog, setEditLog] = useState<FamilyTimeLog | null>(null);
   const [newName, setNewName] = useState("");
   const [newRel, setNewRel] = useState("");
   const members = reminderMembers(s);
@@ -87,9 +88,23 @@ export default function Registro() {
                     {s.family.find((m) => m.id === l.memberId)?.name ?? "—"} · {fmtMin(l.minutes)}
                     {l.activity ? ` · ${l.activity}` : ""}
                   </span>
-                  <button type="button" className="icon-btn" aria-label="Apagar registro" onClick={() => mutate((d) => removeFamilyTime(d, l.id))}>
-                    <Trash2 size={15} />
-                  </button>
+                  <span className="fam-log-btns">
+                    <button type="button" className="icon-btn" aria-label="Editar registro" onClick={() => setEditLog(l)}>
+                      <Pencil size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label="Apagar registro"
+                      onClick={() => {
+                        const snapshot = l;
+                        mutate((d) => removeFamilyTime(d, l.id));
+                        toast("Registro apagado.", () => mutate((d) => void d.life.familyTime.push(snapshot)));
+                      }}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -126,10 +141,43 @@ export default function Registro() {
         </Link>
       </div>
 
+      <Modal open={editLog !== null} onClose={() => setEditLog(null)} title="Editar tempo com a família">
+        {editLog && <EditLogForm log={editLog} onClose={() => setEditLog(null)} />}
+      </Modal>
       <Modal open={detail !== null} onClose={() => setDetail(null)} title={detail ? `Tempo com ${detail.name}` : ""}>
         {detail && <DetailForm member={detail} date={date} onClose={() => setDetail(null)} />}
       </Modal>
     </>
+  );
+}
+
+function EditLogForm({ log, onClose }: { log: FamilyTimeLog; onClose: () => void }) {
+  const { s, mutate } = useAppState();
+  const toast = useToast();
+  const [mins, setMins] = useState(String(log.minutes));
+  const [activity, setActivity] = useState(log.activity);
+  const name = s.family.find((m) => m.id === log.memberId)?.name ?? "";
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const n = Number(mins);
+        if (!n) return;
+        mutate((d) => updateFamilyTime(d, log.id, { minutes: n, activity }));
+        toast(`Tempo com ${name} atualizado.`);
+        onClose();
+      }}
+    >
+      <Field label={`Quanto tempo com ${name} (minutos)`}>
+        <input className="input" type="number" inputMode="numeric" min={1} value={mins} onChange={(e) => setMins(e.target.value)} />
+      </Field>
+      <Field label="O que fizeram juntos">
+        <input className="input" value={activity} onChange={(e) => setActivity(e.target.value)} />
+      </Field>
+      <button type="submit" className="btn primary block">
+        Salvar
+      </button>
+    </form>
   );
 }
 

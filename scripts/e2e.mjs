@@ -578,6 +578,10 @@ try {
   await page.getByRole("button", { name: "Adicionar pessoa" }).click();
   await page.getByRole("button", { name: "Somar 30 minutos com Pessoa Teste" }).click();
   check("Registro: tempo com a família por pessoa", await page.getByText("30 min hoje").isVisible());
+  await page.getByRole("button", { name: "Editar registro" }).first().click();
+  await page.getByRole("dialog").getByLabel(/Quanto tempo com/).fill("45");
+  await page.getByRole("dialog").getByRole("button", { name: "Salvar" }).click();
+  check("Registro: editar o tempo registrado", await page.getByText("45 min hoje").isVisible());
   await page.getByRole("button", { name: /Trabalho/ }).first().click();
   await page.getByRole("button", { name: "Nota 4" }).click();
   await page.getByPlaceholder(/jantar com a família/).fill("Culto em família");
@@ -621,6 +625,16 @@ try {
     "Igreja: culto com pastor, palavra, passagens (com texto) e YouTube",
     ytBlocked && (await read.getAttribute("href"))?.includes("/biblia?b=JHN&c=3&v=16-21") && (await page.getByRole("link", { name: "Ler Salmos 23" }).isVisible()) && (await page.getByRole("link", { name: /Assistir/ }).isVisible()),
   );
+  // Editar e apagar o culto (com desfazer)
+  await page.getByRole("button", { name: /^Editar o culto de/ }).first().click();
+  await page.getByRole("dialog").getByPlaceholder("Ex.: A fé que vence").fill("O amor de Deus (editado)");
+  await page.getByRole("dialog").getByRole("button", { name: "Salvar alterações" }).click();
+  const edited = await page.getByText("O amor de Deus (editado)").isVisible();
+  await page.getByRole("button", { name: /^Apagar o culto de/ }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Apagar" }).click();
+  const gone = (await page.getByText("O amor de Deus (editado)").count()) === 0;
+  await page.locator(".toast").getByRole("button", { name: "Desfazer" }).click();
+  check("Igreja: editar e apagar culto (com desfazer)", edited && gone && (await page.getByText("O amor de Deus (editado)").isVisible()));
   await read.click();
   await page.locator(".verses p.marked").first().waitFor({ timeout: 15000 });
   check("Bíblia: abre a passagem dentro do NORTE com os versículos marcados", (await page.locator(".verses p.marked").count()) === 6 && (await page.getByRole("heading", { name: "João 3" }).isVisible()));
