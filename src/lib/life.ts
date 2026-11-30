@@ -1,5 +1,5 @@
 // Registro da vida: tempo com a família, como foi o dia e cultos.
-import type { AppState, ChurchService, DayAreaKey, DayLog, FamilyMember } from "./types";
+import type { AppState, BibleLog, ChurchService, DayAreaKey, DayLog, ExerciseLog, ExerciseType, FamilyMember } from "./types";
 import { uid } from "./id";
 
 export const DAY_AREAS: { key: DayAreaKey; label: string; emoji: string }[] = [
@@ -98,6 +98,62 @@ export function removeService(s: AppState, id: string) {
   s.life.services = s.life.services.filter((x) => x.id !== id);
 }
 
+// ---------- Leitura da Bíblia do dia ----------
+
+export function saveBibleLog(s: AppState, log: Omit<BibleLog, "id" | "createdAt"> & { id?: string }) {
+  const clean = { date: log.date, passages: log.passages.map((p) => p.trim()).filter(Boolean), note: log.note.trim() };
+  if (log.id) {
+    const ex = s.life.bibleLogs.find((x) => x.id === log.id);
+    if (ex) Object.assign(ex, clean);
+    return;
+  }
+  s.life.bibleLogs.push({ ...clean, id: uid(), createdAt: new Date().toISOString() });
+}
+
+export function removeBibleLog(s: AppState, id: string) {
+  s.life.bibleLogs = s.life.bibleLogs.filter((x) => x.id !== id);
+}
+
+// ---------- Exercício do dia ----------
+
+export const EXERCISE_TYPES: { key: ExerciseType; label: string; emoji: string; distance: boolean }[] = [
+  { key: "caminhada", label: "Caminhada", emoji: "🚶", distance: true },
+  { key: "corrida", label: "Corrida", emoji: "🏃", distance: true },
+  { key: "academia", label: "Academia", emoji: "🏋️", distance: false },
+  { key: "bicicleta", label: "Bicicleta", emoji: "🚴", distance: true },
+  { key: "natacao", label: "Natação", emoji: "🏊", distance: true },
+  { key: "alongamento", label: "Alongamento", emoji: "🧘", distance: false },
+  { key: "esporte", label: "Esporte", emoji: "⚽", distance: false },
+  { key: "outro", label: "Outro", emoji: "✨", distance: false },
+];
+
+export const FEELINGS = ["😫 Pesado", "😕 Difícil", "🙂 Bom", "😀 Muito bom", "🤩 Excelente"];
+
+export const exerciseLabel = (t: ExerciseType) => EXERCISE_TYPES.find((x) => x.key === t)?.label ?? t;
+
+export function saveExercise(s: AppState, ex: Omit<ExerciseLog, "id"> & { id?: string }) {
+  const clean = { ...ex, minutes: Math.max(1, Math.round(ex.minutes)), note: ex.note.trim() };
+  if (ex.id) {
+    const cur = s.life.exercises.find((x) => x.id === ex.id);
+    if (cur) Object.assign(cur, clean);
+    return;
+  }
+  s.life.exercises.push({ ...clean, id: uid() });
+}
+
+export function removeExercise(s: AppState, id: string) {
+  s.life.exercises = s.life.exercises.filter((x) => x.id !== id);
+}
+
+/** Minutos de exercício nos 7 dias que terminam em `date`. */
+export function weekExerciseMinutes(s: AppState, date: string): number {
+  const end = new Date(`${date}T12:00:00`);
+  const start = new Date(end);
+  start.setDate(start.getDate() - 6);
+  const from = start.toISOString().slice(0, 10);
+  return s.life.exercises.filter((e) => e.date >= from && e.date <= date).reduce((a, e) => a + e.minutes, 0);
+}
+
 /** Só aceita links do YouTube; devolve o endereço normalizado. */
 export function youtubeUrl(raw: string): string | null {
   try {
@@ -126,12 +182,25 @@ export function monthLife(s: AppState, month: string) {
     }
   const ratings = days.map((d) => d.rating).filter((r): r is number => r != null);
   const services = s.life.services.filter((x) => inMonth(x.date)).sort((a, b) => a.date.localeCompare(b.date));
+  const bible = s.life.bibleLogs.filter((x) => inMonth(x.date));
+  const ex = s.life.exercises.filter((x) => inMonth(x.date));
   return {
     family: byMember,
     daysLogged: days.length,
     areas: [...areas.entries()].map(([k, v]) => ({ area: areaLabel(k), days: v.days, hours: Math.round(v.hours * 10) / 10 })),
     avgRating: ratings.length ? Math.round((ratings.reduce((a, r) => a + r, 0) / ratings.length) * 10) / 10 : null,
     highlights: days.map((d) => d.highlight).filter(Boolean).slice(-10),
+    leitura_biblica_registrada: {
+      dias: new Set(bible.map((b) => b.date)).size,
+      passagens: bible.flatMap((b) => b.passages).slice(-30),
+      notas: bible.map((b) => b.note).filter(Boolean).slice(-8),
+    },
+    exercicios: {
+      dias: new Set(ex.map((e) => e.date)).size,
+      minutos: ex.reduce((a, e) => a + e.minutes, 0),
+      km: Math.round(ex.reduce((a, e) => a + (e.distanceKm ?? 0), 0) * 10) / 10,
+      por_tipo: EXERCISE_TYPES.map((t) => ({ tipo: t.label, vezes: ex.filter((e) => e.type === t.key).length })).filter((t) => t.vezes),
+    },
     services: services.map((x) => ({ data: x.date, igreja: x.church, pregador: x.preacher, tema: x.theme, passagem: x.passage, anotacoes: x.notes.slice(0, 300) })),
   };
 }

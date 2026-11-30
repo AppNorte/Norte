@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Church, Heart, Pencil, Plus, Star, Trash2, UserPlus } from "lucide-react";
 import { Hero } from "@/components/Hero";
+import { BibleDayCard, ExerciseDayCard } from "@/components/LifeLogs";
 import { Card, CardHead, Field, Modal, useToast } from "@/components/ui";
 import { addDays, toDateKey } from "@/lib/dates";
 import { addFamilyMember, addFamilyTime, DAY_AREAS, dayLog, familyMinutes, reminderMembers, removeFamilyTime, saveDayLog, updateFamilyTime } from "@/lib/life";
@@ -129,6 +130,9 @@ export default function Registro() {
             Se faltar registro de alguém, o NORTE avisa à noite ({String(s.life.familyReminder.hour).padStart(2, "0")}h). Ajuste em <Link href="/avisos">Avisos</Link>.
           </p>
         </Card>
+
+        <BibleDayCard key={`b-${date}`} date={date} isToday={date === today} />
+        <ExerciseDayCard key={`e-${date}`} date={date} isToday={date === today} />
 
         <DayCard key={date} date={date} />
 

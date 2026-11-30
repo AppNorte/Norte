@@ -94,6 +94,23 @@ export default function Relatorio() {
               </b>
             </li>
             <li className="row">
+              <span className="row-main">
+                Dias com leitura da Bíblia
+                <small>{life.leitura_biblica_registrada.passagens.length} passagens registradas</small>
+              </span>
+              <b>{life.leitura_biblica_registrada.dias}</b>
+            </li>
+            <li className="row">
+              <span className="row-main">
+                Exercício
+                <small>
+                  {life.exercicios.dias} {life.exercicios.dias === 1 ? "dia" : "dias"}
+                  {life.exercicios.km ? ` · ${String(life.exercicios.km).replace(".", ",")} km` : ""}
+                </small>
+              </span>
+              <b>{fmtMin(life.exercicios.minutos)}</b>
+            </li>
+            <li className="row">
               <span className="row-main">Cultos · capítulos da Bíblia</span>
               <b>
                 {life.services.length} · {readings}

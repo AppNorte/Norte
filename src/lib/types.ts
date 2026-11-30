@@ -488,6 +488,27 @@ export interface ChurchService {
   youtube: string | null;
 }
 
+export interface BibleLog {
+  id: string;
+  date: string;
+  passages: string[]; // ex.: "João 3:16-21"
+  note: string;
+  createdAt: string;
+}
+
+export type ExerciseType = "caminhada" | "corrida" | "academia" | "bicicleta" | "natacao" | "alongamento" | "esporte" | "outro";
+
+export interface ExerciseLog {
+  id: string;
+  date: string;
+  type: ExerciseType;
+  time: string | null; // horário de início "HH:MM"
+  minutes: number;
+  distanceKm: number | null;
+  feeling: number | null; // como foi (1–5)
+  note: string;
+}
+
 export interface MonthlyReport {
   month: string; // YYYY-MM
   text: string;
@@ -498,6 +519,8 @@ export interface LifeState {
   familyTime: FamilyTimeLog[];
   days: DayLog[];
   services: ChurchService[];
+  bibleLogs: BibleLog[];
+  exercises: ExerciseLog[];
   reports: MonthlyReport[];
   familyReminder: { enabled: boolean; hour: number; memberIds: string[] | null }; // null = todas as pessoas de Família
 }

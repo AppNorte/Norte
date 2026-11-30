@@ -36,6 +36,8 @@ export default function Hoje() {
   const famMembers = reminderMembers(s);
   const famMissing = missingFamily(s, today);
   const famMins = [...familyMinutes(s, today).values()].reduce((a, v) => a + v, 0);
+  const readToday = s.life.bibleLogs.some((b) => b.date === today);
+  const exToday = s.life.exercises.filter((e) => e.date === today).reduce((a, e) => a + e.minutes, 0);
   const bible = bibleStatus(s, today);
   const bibleCode = usfmFor(s.bible.book);
 
@@ -109,7 +111,11 @@ export default function Hoje() {
           ) : (
             <b>Falta registrar o tempo com {famMissing.map((m) => m.name).join(", ")}</b>
           )}
-          <small>Trabalho, família, comunhão com Deus, igreja… Toque para registrar.</small>
+          <span className="hoje-checks">
+            <span className={readToday ? "on" : ""}>📖 Bíblia {readToday ? "✓" : "—"}</span>
+            <span className={exToday ? "on" : ""}>🚶 Exercício {exToday ? `✓ ${exToday} min` : "—"}</span>
+          </span>
+          <small>Família, Bíblia, exercício, trabalho, igreja… Toque para registrar.</small>
         </Link>
 
         {bibleCode && !bible.finished && (

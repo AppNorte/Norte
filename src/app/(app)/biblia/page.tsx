@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, NotebookPen } from "lucide-react";
+import { BibleLogForm } from "@/components/LifeLogs";
 import { Hero } from "@/components/Hero";
-import { Card, useToast } from "@/components/ui";
+import { Card, Modal, useToast } from "@/components/ui";
 import { loadBook, loadIndex, VERSIONS, type BibleIndex, type VersionId } from "@/lib/bible";
 import { bibleChapterUrl, usfmFor } from "@/lib/bibleLinks";
 import { toDateKey } from "@/lib/dates";
@@ -25,6 +26,7 @@ export default function Biblia() {
   const [verses, setVerses] = useState<string[] | null>(null);
   const [mark, setMark] = useState<[number, number] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [logOpen, setLogOpen] = useState(false);
   const topRef = useRef<HTMLDivElement>(null);
 
   // Abre pelo endereço (?b=JHN&c=3&v=16-18), senão no capítulo do plano de leitura.
@@ -175,6 +177,22 @@ export default function Biblia() {
             </button>
           )}
         </Card>
+
+        {book && (
+          <button type="button" className="btn block wide" style={{ marginBottom: 12 }} onClick={() => setLogOpen(true)}>
+            <NotebookPen size={18} /> Registrar leitura de hoje ({book.name} {chapter}
+            {mark ? `:${mark[0]}${mark[1] > mark[0] ? `-${mark[1]}` : ""}` : ""})
+          </button>
+        )}
+        <Modal open={logOpen} onClose={() => setLogOpen(false)} title="Leitura da Bíblia">
+          {logOpen && book && (
+            <BibleLogForm
+              date={today}
+              preset={`${book.name} ${chapter}${mark ? `:${mark[0]}${mark[1] > mark[0] ? `-${mark[1]}` : ""}` : ""}`}
+              onClose={() => setLogOpen(false)}
+            />
+          )}
+        </Modal>
 
         <p className="bible-credit wide">
           {index?.credit}

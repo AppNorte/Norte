@@ -25,5 +25,5 @@ export function defaultLearn(): LearnState {
 }
 
 export function defaultLife(): LifeState {
-  return { familyTime: [], days: [], services: [], reports: [], familyReminder: { enabled: true, hour: 21, memberIds: null } };
+  return { familyTime: [], days: [], services: [], bibleLogs: [], exercises: [], reports: [], familyReminder: { enabled: true, hour: 21, memberIds: null } };
 }

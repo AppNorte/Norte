@@ -5624,3 +5624,59 @@ details.stored > summary {
   display: block;
   color: var(--text-2);
 }
+
+/* Registros de Bíblia e exercício */
+.log-item {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 10px;
+}
+
+.log-note {
+  margin: 4px 0 8px;
+  font-size: 14.5px;
+  line-height: 1.45;
+  white-space: pre-line;
+  color: var(--text);
+}
+
+.log-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.log-actions .chip {
+  min-height: 32px;
+  font-size: 13px;
+}
+
+.ex-line {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+
+.ex-line span {
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.hoje-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+
+.hoje-checks span {
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: var(--field);
+}
+
+.hoje-checks span.on {
+  background: var(--green-soft);
+  color: var(--green-dark);
+  font-weight: 600;
+}
