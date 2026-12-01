@@ -5680,3 +5680,15 @@ details.stored > summary {
   color: var(--green-dark);
   font-weight: 600;
 }
+
+.copy-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.copy-row .row-main small {
+  line-height: 1.4;
+}

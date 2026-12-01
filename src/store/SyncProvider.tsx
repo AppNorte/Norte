@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { AppState } from "@/lib/types";
 import { getSupabase, supabaseConfigured } from "@/lib/supabase";
 import { migrate } from "./migrate";
+import { threeWayMerge, unionMerge } from "./merge";
 import { useStore } from "./StoreProvider";
 
 export const syncConfigured = supabaseConfigured;
@@ -37,7 +38,8 @@ const Ctx = createContext<SyncValue>({
 });
 
 const MARK = "norte:sync-user"; // usuário já conciliado neste aparelho
-const BACKUP = "norte:backup";
+const BASE = "norte:sync-base"; // última versão igual à nuvem (para juntar alterações dos dois lados)
+const SNAPSHOTS = "norte:snapshots"; // cópias automáticas deste aparelho antes de trocar os dados
 
 function ls(): Storage | null {
   try {
@@ -47,10 +49,57 @@ function ls(): Storage | null {
   }
 }
 
+export interface Snapshot {
+  at: number;
+  reason: string;
+  state: AppState;
+}
+
+export function readSnapshots(): Snapshot[] {
+  try {
+    return JSON.parse(ls()?.getItem(SNAPSHOTS) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+/** Guarda uma cópia do estado deste aparelho (as 5 mais recentes). */
+export function saveSnapshot(state: AppState | null, reason: string) {
+  const store = ls();
+  if (!store || !state) return;
+  let list = [{ at: Date.now(), reason, state }, ...readSnapshots()].slice(0, 5);
+  while (list.length) {
+    try {
+      store.setItem(SNAPSHOTS, JSON.stringify(list));
+      return;
+    } catch {
+      list = list.slice(0, -1); // sem espaço: descarta a mais antiga
+    }
+  }
+}
+
+function readBase(): AppState | null {
+  try {
+    return JSON.parse(ls()?.getItem(BASE) || "null");
+  } catch {
+    return null;
+  }
+}
+
+function writeBase(s: AppState) {
+  try {
+    ls()?.setItem(BASE, JSON.stringify(s));
+  } catch {}
+}
+
+const sameData = (a: AppState, b: AppState) => JSON.stringify({ ...a, updatedAt: 0 }) === JSON.stringify({ ...b, updatedAt: 0 });
+
 /**
- * Sincroniza o estado inteiro (JSONB) com a tabela app_state do Supabase.
- * Regra: no primeiro login em um aparelho, a nuvem vence (a cópia local vira backup).
- * Depois disso, vence quem foi alterado por último.
+ * Sincroniza o estado (JSONB) com a tabela app_state do Supabase SEM perder dados:
+ * - no primeiro login em um aparelho, a nuvem vence (a cópia local é guardada);
+ * - depois, antes de enviar, busca a nuvem; se outro aparelho mudou algo desde a última sincronização,
+ *   junta as duas versões (adições e exclusões dos dois lados) e envia o resultado;
+ * - antes de trocar os dados deste aparelho, guarda uma cópia automática (Recuperar dados).
  */
 export function SyncProvider({ children }: { children: React.ReactNode }) {
   const { state, hydrated, replace } = useStore();
@@ -63,6 +112,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   const synced = useRef<number | null>(null); // updatedAt da última versão igual à nuvem
   const stateRef = useRef(state);
   const reconciled = useRef<string | null>(null);
+  const busy = useRef(false);
 
   useEffect(() => {
     stateRef.current = state;
@@ -84,22 +134,6 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     return () => data.subscription.unsubscribe();
   }, []);
 
-  const push = useCallback(async (s: AppState, uid: string) => {
-    const sb = getSupabase();
-    if (!sb) return;
-    setStatus("syncing");
-    const { error: e } = await sb.from("app_state").upsert({ user_id: uid, data: s, updated_at: new Date(s.updatedAt || Date.now()).toISOString() });
-    if (e) {
-      setStatus("error");
-      setError(e.message);
-      return;
-    }
-    synced.current = s.updatedAt;
-    setLastSync(Date.now());
-    setError(null);
-    setStatus("idle");
-  }, []);
-
   const pull = useCallback(async (uid: string): Promise<AppState | null | undefined> => {
     const sb = getSupabase();
     if (!sb) return undefined;
@@ -112,6 +146,60 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     return data ? migrate(data.data) : null;
   }, []);
 
+  /** Adota a versão da nuvem neste aparelho (guardando antes uma cópia do que havia aqui). */
+  const adopt = useCallback(
+    (remote: AppState, reason: string) => {
+      const local = stateRef.current;
+      if (local && !sameData(local, remote)) saveSnapshot(local, reason);
+      synced.current = remote.updatedAt;
+      writeBase(remote);
+      replace(remote);
+      setLastSync(Date.now());
+      setError(null);
+      setStatus("idle");
+    },
+    [replace],
+  );
+
+  /** Envia o estado local; se a nuvem mudou desde a última sincronização, junta antes. */
+  const push = useCallback(
+    async (s: AppState, uid: string) => {
+      const sb = getSupabase();
+      if (!sb || busy.current) return;
+      busy.current = true;
+      setStatus("syncing");
+      try {
+        const remote = await pull(uid);
+        if (remote === undefined) return;
+        const base = readBase();
+        let toSave = s;
+        if (remote && !sameData(remote, s) && (!base || remote.updatedAt !== base.updatedAt)) {
+          // Outro aparelho mudou a nuvem: junta (sem base, por segurança, só soma — nada se perde).
+          const merged = (base ? threeWayMerge(base, s, remote) : unionMerge(s, remote)) as AppState;
+          merged.updatedAt = Math.max(Date.now(), s.updatedAt + 1, remote.updatedAt + 1);
+          saveSnapshot(s, "antes de juntar com outro aparelho");
+          synced.current = merged.updatedAt;
+          replace(merged);
+          toSave = merged;
+        }
+        const { error: e } = await sb.from("app_state").upsert({ user_id: uid, data: toSave, updated_at: new Date(toSave.updatedAt || Date.now()).toISOString() });
+        if (e) {
+          setStatus("error");
+          setError(e.message);
+          return;
+        }
+        synced.current = toSave.updatedAt;
+        writeBase(toSave);
+        setLastSync(Date.now());
+        setError(null);
+        setStatus("idle");
+      } finally {
+        busy.current = false;
+      }
+    },
+    [pull, replace],
+  );
+
   const reconcile = useCallback(
     async (uid: string) => {
       setStatus("syncing");
@@ -120,28 +208,33 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
       const local = stateRef.current;
       const store = ls();
       const firstTimeHere = store?.getItem(MARK) !== uid;
+      const base = readBase();
       if (!remote) {
         if (local) await push(local, uid);
         setLastReconcile(local ? "local" : "empty");
-      } else if (!local || firstTimeHere || remote.updatedAt > local.updatedAt) {
-        if (local && local.updatedAt !== remote.updatedAt) store?.setItem(BACKUP, JSON.stringify(local));
-        synced.current = remote.updatedAt;
-        replace(remote);
+      } else if (!local || firstTimeHere) {
+        adopt(remote, "primeiro login neste aparelho");
         setLastReconcile("remote");
-        setLastSync(Date.now());
-        setStatus("idle");
-      } else if (local.updatedAt > remote.updatedAt) {
-        await push(local, uid);
-        setLastReconcile("local");
       } else {
-        synced.current = local.updatedAt;
-        setLastReconcile("local");
-        setLastSync(Date.now());
-        setStatus("idle");
+        const localChanged = !base || local.updatedAt !== base.updatedAt;
+        const remoteChanged = !base || remote.updatedAt !== base.updatedAt;
+        if (sameData(local, remote)) {
+          synced.current = local.updatedAt;
+          writeBase(local);
+          setLastSync(Date.now());
+          setStatus("idle");
+          setLastReconcile("local");
+        } else if (remoteChanged && !localChanged) {
+          adopt(remote, "atualizado pela nuvem");
+          setLastReconcile("remote");
+        } else {
+          await push(local, uid); // junta se a nuvem também mudou
+          setLastReconcile("local");
+        }
       }
       store?.setItem(MARK, uid);
     },
-    [pull, push, replace],
+    [pull, push, adopt],
   );
 
   // Concilia ao entrar
@@ -159,23 +252,29 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(t);
   }, [state, user, push]);
 
-  // Ao voltar para o app, busca novidades de outro aparelho
+  // Ao voltar para o app (ou a cada 2 min com ele aberto), busca novidades de outro aparelho
   useEffect(() => {
     if (!user) return;
-    const onVis = async () => {
-      if (document.visibilityState !== "visible") return;
+    const check = async () => {
+      if (document.visibilityState !== "visible" || busy.current || reconciled.current !== user.id) return;
       const local = stateRef.current;
-      if (local && synced.current !== local.updatedAt) return; // há alterações locais a enviar
-      const remote = await pull(user.id);
-      if (remote && (!local || remote.updatedAt > local.updatedAt)) {
-        synced.current = remote.updatedAt;
-        replace(remote);
-        setLastSync(Date.now());
+      if (local && synced.current !== local.updatedAt) {
+        await push(local, user.id); // há alterações aqui: envia juntando
+        return;
       }
+      const remote = await pull(user.id);
+      const base = readBase();
+      if (remote && local && !sameData(remote, local) && (!base || remote.updatedAt !== base.updatedAt)) adopt(remote, "atualizado pela nuvem");
+      else if (remote && !local) adopt(remote, "atualizado pela nuvem");
     };
+    const onVis = () => void check();
     document.addEventListener("visibilitychange", onVis);
-    return () => document.removeEventListener("visibilitychange", onVis);
-  }, [user, pull, replace]);
+    const t = setInterval(() => void check(), 120_000);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      clearInterval(t);
+    };
+  }, [user, pull, push, adopt]);
 
   const syncNow = useCallback(async () => {
     if (!user) return;
