@@ -5,6 +5,13 @@ import { asset } from "@/lib/paths";
 
 /** Registra o service worker (só em produção) e aplica versões novas sozinho. */
 export function ServiceWorker() {
+  // Pede ao navegador para não apagar os dados do NORTE quando faltar espaço no celular.
+  useEffect(() => {
+    try {
+      void navigator.storage?.persisted?.().then((ok) => (ok ? undefined : navigator.storage.persist?.())).catch(() => {});
+    } catch {}
+  }, []);
+
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
     let reloaded = false;
