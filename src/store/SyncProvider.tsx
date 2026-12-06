@@ -23,6 +23,8 @@ interface SyncValue {
   /** Chegou pelo link de "esqueci minha senha": mostrar o campo de nova senha. */
   recovery: boolean;
   endRecovery: () => void;
+  /** Aumenta quando chegam alterações de outro aparelho (para avisar na tela). */
+  remoteTick: number;
 }
 
 const Ctx = createContext<SyncValue>({
@@ -35,11 +37,15 @@ const Ctx = createContext<SyncValue>({
   signOut: async () => {},
   recovery: false,
   endRecovery: () => {},
+  remoteTick: 0,
 });
 
 const MARK = "norte:sync-user"; // usuário já conciliado neste aparelho
 const BASE = "norte:sync-base"; // última versão igual à nuvem (para juntar alterações dos dois lados)
 const SNAPSHOTS = "norte:snapshots"; // cópias automáticas deste aparelho antes de trocar os dados
+/** Versão do formato de sincronização. Aparelho com versão mais velha que a da nuvem não grava: atualiza o app. */
+const SYNC_VERSION = 3;
+type Versioned = AppState & { syncVersion?: number };
 
 function ls(): Storage | null {
   try {
@@ -109,6 +115,8 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [lastReconcile, setLastReconcile] = useState<SyncValue["lastReconcile"]>(null);
   const [recovery, setRecovery] = useState(false);
+  const [remoteTick, setRemoteTick] = useState(0);
+  const outdated = useRef(false);
   const synced = useRef<number | null>(null); // updatedAt da última versão igual à nuvem
   const stateRef = useRef(state);
   const reconciled = useRef<string | null>(null);
@@ -143,6 +151,16 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
       setError(e.message);
       return undefined;
     }
+    if (data && Number((data.data as Versioned)?.syncVersion ?? 0) > SYNC_VERSION) {
+      // A nuvem foi gravada por uma versão mais nova do app: este aparelho não grava e se atualiza.
+      if (!outdated.current) {
+        outdated.current = true;
+        setStatus("error");
+        setError("Há uma versão nova do NORTE. Atualizando…");
+        setTimeout(() => window.location.reload(), 800);
+      }
+      return undefined;
+    }
     return data ? migrate(data.data) : null;
   }, []);
 
@@ -150,7 +168,10 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   const adopt = useCallback(
     (remote: AppState, reason: string) => {
       const local = stateRef.current;
-      if (local && !sameData(local, remote)) saveSnapshot(local, reason);
+      if (local && !sameData(local, remote)) {
+        saveSnapshot(local, reason);
+        if (reason === "atualizado pela nuvem") setRemoteTick((n) => n + 1);
+      }
       synced.current = remote.updatedAt;
       writeBase(remote);
       replace(remote);
@@ -165,7 +186,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   const push = useCallback(
     async (s: AppState, uid: string) => {
       const sb = getSupabase();
-      if (!sb || busy.current) return;
+      if (!sb || busy.current || outdated.current) return;
       busy.current = true;
       setStatus("syncing");
       try {
@@ -181,8 +202,10 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
           synced.current = merged.updatedAt;
           replace(merged);
           toSave = merged;
+          setRemoteTick((n) => n + 1);
         }
-        const { error: e } = await sb.from("app_state").upsert({ user_id: uid, data: toSave, updated_at: new Date(toSave.updatedAt || Date.now()).toISOString() });
+        const payload: Versioned = { ...toSave, syncVersion: SYNC_VERSION };
+        const { error: e } = await sb.from("app_state").upsert({ user_id: uid, data: payload, updated_at: new Date(toSave.updatedAt || Date.now()).toISOString() });
         if (e) {
           setStatus("error");
           setError(e.message);
@@ -269,10 +292,26 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     };
     const onVis = () => void check();
     document.addEventListener("visibilitychange", onVis);
-    const t = setInterval(() => void check(), 120_000);
+    window.addEventListener("focus", onVis);
+    window.addEventListener("online", onVis);
+    const t = setInterval(() => void check(), 30_000);
+    // Tempo real: a nuvem avisa na hora quando outro aparelho grava.
+    let pending: ReturnType<typeof setTimeout> | null = null;
+    const sb = getSupabase();
+    const channel = sb
+      ?.channel(`app_state:${user.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "app_state", filter: `user_id=eq.${user.id}` }, () => {
+        if (pending) clearTimeout(pending);
+        pending = setTimeout(() => void check(), 400);
+      })
+      .subscribe();
     return () => {
       document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("focus", onVis);
+      window.removeEventListener("online", onVis);
       clearInterval(t);
+      if (pending) clearTimeout(pending);
+      if (channel) void sb?.removeChannel(channel);
     };
   }, [user, pull, push, adopt]);
 
@@ -297,8 +336,8 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
 
   const endRecovery = useCallback(() => setRecovery(false), []);
   const value = useMemo(
-    () => ({ user, status, lastSync, error, lastReconcile, syncNow, signOut, recovery, endRecovery }),
-    [user, status, lastSync, error, lastReconcile, syncNow, signOut, recovery, endRecovery],
+    () => ({ user, status, lastSync, error, lastReconcile, syncNow, signOut, recovery, endRecovery, remoteTick }),
+    [user, status, lastSync, error, lastReconcile, syncNow, signOut, recovery, endRecovery, remoteTick],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

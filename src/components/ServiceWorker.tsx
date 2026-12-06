@@ -17,10 +17,15 @@ export function ServiceWorker() {
     let reloaded = false;
     const hadController = Boolean(navigator.serviceWorker.controller);
     const onChange = () => {
-      // Só recarrega quando uma versão nova assume (não na primeira instalação).
+      // Só recarrega quando uma versão nova assume (não na primeira instalação),
+      // e nunca com uma janela aberta (ex.: no meio de um lançamento): espera fechar.
       if (reloaded || !hadController) return;
       reloaded = true;
-      window.location.reload();
+      const tryReload = () => {
+        if (document.querySelector(".modal") || document.activeElement?.matches("input, textarea, select")) setTimeout(tryReload, 2000);
+        else window.location.reload();
+      };
+      tryReload();
     };
     navigator.serviceWorker.addEventListener("controllerchange", onChange);
     navigator.serviceWorker
@@ -28,6 +33,8 @@ export function ServiceWorker() {
       .then((reg) => {
         const check = () => document.visibilityState === "visible" && reg.update().catch(() => {});
         document.addEventListener("visibilitychange", check);
+        // Aba que fica sempre aberta (computador): procura versão nova a cada 5 minutos.
+        setInterval(() => void reg.update().catch(() => {}), 5 * 60_000);
       })
       .catch(() => {});
     return () => navigator.serviceWorker.removeEventListener("controllerchange", onChange);

@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useStore } from "@/store/StoreProvider";
 import { BottomNav } from "./BottomNav";
 import { Compass } from "./Compass";
-import { PushRefresher } from "./PushRefresher";
+import { PushRefresher, RemoteChangeNotice } from "./PushRefresher";
 import { SideNav } from "./SideNav";
 import { AppLock } from "./AppLock";
 
@@ -34,6 +34,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <SideNav />
         <main>{children}</main>
         <PushRefresher />
+      <RemoteChangeNotice />
         {!path.startsWith("/assistente") && !path.startsWith("/conselheiro") && (
           <Link href="/assistente" className="fab-ai" aria-label="Falar com o Assistente NORTE">
             <Compass size={34} ring={false} />

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { useToast } from "@/components/ui";
 import { addDays, toDateKey } from "@/lib/dates";
 import { pickLocalMessage } from "@/lib/faith/messages";
 import { loadPrefs, refreshPush } from "@/lib/push";
@@ -23,6 +24,21 @@ export function upcomingMessages(s: AppState): DayMessage[] {
 }
 
 const MARK = "norte:notify-refresh";
+
+/** Avisa quando chegam alterações feitas em outro aparelho. */
+export function RemoteChangeNotice() {
+  const sync = useSync();
+  const toast = useToast();
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (sync.remoteTick) toast("Atualizado com o outro aparelho ✓");
+  }, [sync.remoteTick, toast]);
+  return null;
+}
 
 /** Ao abrir o app (1x por dia), atualiza no servidor o fuso e as mensagens dos próximos dias. */
 export function PushRefresher() {

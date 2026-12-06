@@ -41,3 +41,5 @@ language sql stable security invoker set search_path = public as $$
   where h.user_id = auth.uid()
   order by h.saved_at desc;
 $$;
+-- tempo real: avisa os aparelhos na hora quando o estado muda
+do $$ begin if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'app_state') then alter publication supabase_realtime add table public.app_state; end if; end $$;

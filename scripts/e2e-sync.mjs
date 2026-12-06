@@ -66,6 +66,13 @@ try {
   await A.page.getByRole("dialog").getByRole("button", { name: /Registrar culto/ }).click();
   await wait(3500);
   check("Culto do aparelho A chegou à nuvem", (cloudData().life?.services ?? []).some((x) => x.theme === "Culto do aparelho A"));
+  // B, parado na tela Hoje, recebe sozinho o culto do A (sem ninguém tocar em nada)
+  let bGot = false;
+  for (let i = 0; i < 45 && !bGot; i++) {
+    await wait(1000);
+    bGot = await B.page.evaluate(() => JSON.parse(localStorage.getItem("norte:v1")).life.services.some((x) => x.theme === "Culto do aparelho A"));
+  }
+  check("Aparelho B recebe sozinho o que o A gravou (sem tocar em nada)", bGot);
 
   // B (sem recarregar, com dados antigos) registra um exercício e grava
   await B.page.evaluate(() => history.pushState({}, "", location.href));
