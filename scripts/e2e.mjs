@@ -221,7 +221,7 @@ try {
   await page.getByRole("dialog").getByLabel("Valor", { exact: true }).fill("600");
   await page.getByRole("dialog").getByPlaceholder(/Mercado do mês/).fill("Tênis");
   await page.getByRole("dialog").getByRole("radio", { name: "Parcelar ou repetir" }).click();
-  await page.getByRole("dialog").getByLabel("Total de parcelas").fill("3");
+  await page.getByRole("dialog").getByLabel("Total de parcelas", { exact: true }).fill("3");
   await page.getByRole("dialog").getByRole("button", { name: "Salvar lançamento" }).click();
   const parcels = await page.evaluate(() => JSON.parse(localStorage.getItem("norte:v1")).finance.transactions.filter((t) => t.installment).map((t) => [t.amount, t.invoiceMonth]));
   check("Finanças: compra em 3x no cartão", parcels.length === 3 && parcels.every((p) => p[0] === 20000) && new Set(parcels.map((p) => p[1])).size === 3);
@@ -474,8 +474,20 @@ try {
   const invBefore = await dlg.locator(".invoice-pick b").textContent();
   await dlg.getByRole("button", { name: "Próxima fatura" }).click();
   await dlg.getByRole("radio", { name: "Parcelar ou repetir" }).click();
-  await dlg.getByLabel("Total de parcelas").fill("5");
-  await dlg.getByLabel("Começar na parcela").fill("3");
+  // Como no celular: apaga o "2" com a tecla de apagar e digita 5; depois testa os botões − e +
+  const total = dlg.getByLabel("Total de parcelas", { exact: true });
+  await total.click();
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  const emptyOk = (await total.inputValue()) === "";
+  await page.keyboard.type("5");
+  await dlg.getByLabel("Começar na parcela", { exact: true }).click();
+  const typedOk = (await total.inputValue()) === "5" && (await dlg.getByText(/^5 parcelas/).isVisible());
+  await dlg.getByRole("button", { name: "Aumentar total de parcelas" }).click();
+  await dlg.getByRole("button", { name: "Diminuir total de parcelas" }).click();
+  check("Parcelas: dá para apagar e digitar o total (e usar − e +)", emptyOk && typedOk && (await total.inputValue()) === "5");
+  await dlg.getByLabel("Total de parcelas", { exact: true }).fill("5");
+  await dlg.getByLabel("Começar na parcela", { exact: true }).fill("3");
   await dlg.getByRole("radio", { name: "Valor da parcela" }).click();
   await dlg.getByRole("button", { name: "Salvar lançamento" }).click();
   const curso = (await txs()).filter((t) => t.description === "Curso online");

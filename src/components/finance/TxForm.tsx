@@ -67,6 +67,54 @@ export function TxForm({
   );
 }
 
+/**
+ * Campo de número com botões − e +. Deixa apagar e digitar livremente;
+ * só corrige para o mínimo/máximo quando você sai do campo.
+ */
+function NumberStepper({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (n: number) => void }) {
+  const [text, setText] = useState(String(value));
+  const [focused, setFocused] = useState(false);
+  const clamp = (n: number) => Math.max(min, Math.min(max, n));
+  const shown = focused ? text : String(value);
+  return (
+    <div className="field">
+      <span>{label}</span>
+      <div className="stepper">
+        <button type="button" className="step-btn" aria-label={`Diminuir ${label.toLowerCase()}`} disabled={value <= min} onClick={() => onChange(clamp(value - 1))}>
+          −
+        </button>
+        <input
+          className="input"
+          type="text"
+          inputMode="numeric"
+          pattern="[0-9]*"
+          aria-label={label}
+          value={shown}
+          onFocus={(e) => {
+            setFocused(true);
+            setText(String(value));
+            e.currentTarget.select();
+          }}
+          onChange={(e) => {
+            const t = e.target.value.replace(/\D/g, "").slice(0, 3);
+            setText(t);
+            const n = Number(t);
+            if (t && n >= min && n <= max) onChange(n);
+          }}
+          onBlur={() => {
+            setFocused(false);
+            const n = Number(text);
+            onChange(text ? clamp(n) : value);
+          }}
+        />
+        <button type="button" className="step-btn" aria-label={`Aumentar ${label.toLowerCase()}`} disabled={value >= max} onClick={() => onChange(clamp(value + 1))}>
+          +
+        </button>
+      </div>
+    </div>
+  );
+}
+
 interface Carry {
   kind: Kind;
   source: string;
@@ -136,6 +184,7 @@ function Form({
   const [freq, setFreq] = useState<Frequency>("monthly");
   const [perInstallment, setPerInstallment] = useState(false);
   const installments = repMode === "installments" ? instTotal : 1;
+  const startAt = Math.min(instStart, instTotal); // "começar na parcela" nunca passa do total
   // Fatura escolhida (cartão)
   const [invoiceOverride, setInvoiceOverride] = useState<string | null>(editing?.cardId ? (editing.invoiceMonth ?? null) : null);
   // Detalhes
@@ -349,7 +398,7 @@ function Form({
           cardId: isCard ? sourceId : null,
           paid: isCard ? true : paid,
           installments: kind !== "transfer" ? installments : 1,
-          startInstallment: instStart,
+          startInstallment: startAt,
           frequency: freq,
           perInstallment,
           invoiceMonth,
@@ -361,7 +410,7 @@ function Form({
         }),
       );
       if (items.length && toPantry) mutate((d) => addItemsToPantry(d, items, date));
-      const created = installments > 1 ? installments - Math.min(instStart, installments) + 1 : 1;
+      const created = installments > 1 ? installments - startAt + 1 : 1;
       toast(installments > 1 ? `Lançado: ${created} ${created === 1 ? "parcela" : "parcelas"} de ${money(perPart)}.` : "Lançamento salvo.");
       if (keepGoing) {
         onContinue({ kind, source, date, categoryId: useSplits ? null : categoryId });
@@ -645,26 +694,8 @@ function Form({
           {repMode === "installments" && (
             <div className="rep-box">
               <div className="grid-2">
-                <label className="field">
-                  <span>Começar na parcela</span>
-                  <input className="input" type="number" inputMode="numeric" min={1} max={instTotal} value={instStart} onChange={(e) => setInstStart(Math.max(1, Math.min(instTotal, Number(e.target.value) || 1)))} />
-                </label>
-                <label className="field">
-                  <span>Total de parcelas</span>
-                  <input
-                    className="input"
-                    type="number"
-                    inputMode="numeric"
-                    min={2}
-                    max={48}
-                    value={instTotal}
-                    onChange={(e) => {
-                      const n = Math.max(2, Math.min(48, Number(e.target.value) || 2));
-                      setInstTotal(n);
-                      setInstStart((x) => Math.min(x, n));
-                    }}
-                  />
-                </label>
+                <NumberStepper label="Começar na parcela" value={startAt} min={1} max={instTotal} onChange={setInstStart} />
+                <NumberStepper label="Total de parcelas" value={instTotal} min={2} max={48} onChange={setInstTotal} />
               </div>
               <Field label="Frequência">
                 <select className="select" value={freq} onChange={(e) => setFreq(e.target.value as Frequency)}>
@@ -685,7 +716,7 @@ function Form({
               </div>
               <p className="rep-sum">
                 {instTotal} parcelas{cents ? ` · ${money(perPart)}` : ""} · {FREQUENCY_LABEL[freq]}
-                {instStart > 1 ? ` · lança da ${instStart}ª à ${instTotal}ª` : ""}
+                {startAt > 1 ? ` · lança da ${startAt}ª à ${instTotal}ª` : ""}
               </p>
             </div>
           )}

@@ -5692,3 +5692,31 @@ details.stored > summary {
 .copy-row .row-main small {
   line-height: 1.4;
 }
+
+/* Campo numérico com − e + (parcelas) */
+.stepper {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  gap: 6px;
+  align-items: center;
+}
+
+.stepper .input {
+  text-align: center;
+  padding-left: 4px;
+  padding-right: 4px;
+  font-weight: 600;
+}
+
+.step-btn {
+  height: 44px;
+  border-radius: 12px;
+  background: var(--field);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.step-btn:disabled {
+  opacity: 0.4;
+}
