@@ -4,6 +4,7 @@ import { AuthPanel } from "@/components/AuthPanel";
 import { BackupCard } from "@/components/BackupCard";
 import { SecurityCard } from "@/components/SecurityCard";
 import { RecoverCard } from "@/components/RecoverCard";
+import { ResetCard } from "@/components/ResetCard";
 import { Hero } from "@/components/Hero";
 import { Card, CardHead } from "@/components/ui";
 
@@ -14,6 +15,7 @@ export default function Conta() {
       <div className="sheet">
         <AuthPanel />
         <RecoverCard />
+        <ResetCard />
         <SecurityCard />
         <BackupCard />
         <Card>

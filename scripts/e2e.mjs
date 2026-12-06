@@ -536,6 +536,10 @@ try {
   await billsCard.getByRole("button", { name: /Pagas no mês|Esconder pagas/ }).first().click().catch(() => {});
 
   // ---------- Agenda (Google Agenda via iCal) ----------
+  // A função "calendar" é simulada aqui (o Google às vezes limita acessos à agenda pública de teste).
+  await page.route("**/functions/v1/calendar", (r) =>
+    r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [{ id: "x", title: "Compromisso de teste", date: "2026-09-11", time: "09:00", end: "10:00", location: null }] }) }),
+  );
   await page.goto(`${BASE}/agenda`);
   await page.getByPlaceholder(/calendar\.google\.com/).fill("https://exemplo.com/agenda.ics");
   await page.getByRole("button", { name: "Conectar" }).click();
@@ -773,6 +777,22 @@ try {
     (await page.getByRole("dialog").locator(".import-row").count()) === 4 && /^1\.?340,65$/.test(await page.getByRole("dialog").getByLabel("Saldo final do extrato").inputValue()),
   );
   await page.keyboard.press("Escape");
+
+  // ---------- Começar do zero (com desfazer) ----------
+  const fin = () => page.evaluate(() => { const f = JSON.parse(localStorage.getItem("norte:v1")).finance; return { tx: f.transactions.length, acc: f.accounts.length, cards: f.cards.length }; });
+  const before0 = await fin();
+  await page.goto(`${BASE}/conta`);
+  await page.getByRole("button", { name: "Escolher o que zerar" }).click();
+  const dz = page.getByRole("dialog");
+  const blockedZ = await dz.getByRole("button", { name: /Zerar e começar do zero/ }).isDisabled();
+  await dz.getByLabel("Confirmação").fill("ZERAR");
+  await dz.getByRole("button", { name: /Zerar e começar do zero/ }).click();
+  await page.waitForTimeout(400);
+  const after0 = await fin();
+  check("Começar do zero: zera lançamentos e mantém contas e cartões", blockedZ && before0.tx > 0 && after0.tx === 0 && after0.acc === before0.acc && after0.cards === before0.cards, JSON.stringify({ before0, after0 }));
+  await page.locator(".toast").getByRole("button", { name: "Desfazer" }).click();
+  await page.waitForTimeout(400);
+  check("Começar do zero: desfazer devolve tudo", (await fin()).tx === before0.tx);
 
   // ---------- Senha do app ----------
   const pin = async (digits) => {
