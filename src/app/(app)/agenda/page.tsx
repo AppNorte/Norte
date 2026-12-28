@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { CalendarCheck2, CalendarPlus, ExternalLink, Link2, MapPin, RefreshCw, Wallet } from "lucide-react";
+import { GoogleFeedCard } from "@/components/GoogleFeedCard";
 import { Hero } from "@/components/Hero";
 import { Card, CardHead, Field, useToast } from "@/components/ui";
 import { addDays, toDateKey } from "@/lib/dates";
@@ -37,7 +38,11 @@ export default function Agenda() {
 
   return (
     <>
-      <Hero title="Agenda" sub="Seus compromissos e contas, dia a dia." quote={{ text: "Entregue ao Senhor tudo o que você faz, e os seus planos serão bem-sucedidos.", ref: "Provérbios 16:3" }} />
+      <Hero
+        title="Agenda"
+        sub="Seus compromissos e contas, dia a dia."
+        quote={{ text: "Entregue ao Senhor tudo o que você faz, e os seus planos serão bem-sucedidos.", ref: "Provérbios 16:3" }}
+      />
       <div className="sheet">
         {!url || showSetup ? (
           <ConnectCard
@@ -77,8 +82,13 @@ export default function Agenda() {
           const { ev, bl } = byDay(d);
           return (
             <Card key={d} className={d === today ? "agenda-today" : ""}>
-              <CardHead title={dayTitle(d, today)} sub={d === today ? new Date(`${d}T12:00:00`).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }) : undefined} />
-              {ev.length === 0 && bl.length === 0 && <p className="empty">{url ? "Nenhum compromisso hoje. Aproveite com sabedoria." : "Conecte o Google Agenda para ver seus compromissos aqui."}</p>}
+              <CardHead
+                title={dayTitle(d, today)}
+                sub={d === today ? new Date(`${d}T12:00:00`).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }) : undefined}
+              />
+              {ev.length === 0 && bl.length === 0 && (
+                <p className="empty">{url ? "Nenhum compromisso hoje. Aproveite com sabedoria." : "Conecte o Google Agenda para ver seus compromissos aqui."}</p>
+              )}
               <ul className="agenda-list">
                 {ev.map((e) => (
                   <EventRow key={e.id} e={e} />
@@ -90,6 +100,8 @@ export default function Agenda() {
             </Card>
           );
         })}
+
+        <GoogleFeedCard />
 
         {url && !showSetup && (
           <div className="agenda-foot wide">
@@ -197,7 +209,14 @@ function ConnectCard({ current, onSave, onCancel }: { current: string | null; on
         }}
       >
         <Field label="Endereço secreto no formato iCal">
-          <input className="input" inputMode="url" autoCapitalize="none" value={value} onChange={(e) => setValue(e.target.value)} placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" />
+          <input
+            className="input"
+            inputMode="url"
+            autoCapitalize="none"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"
+          />
         </Field>
         {err && (
           <p className="note" role="alert">
@@ -216,7 +235,8 @@ function ConnectCard({ current, onSave, onCancel }: { current: string | null; on
         </div>
       </form>
       <p className="field-hint">
-        Esse endereço é pessoal: quem tiver ele consegue ver sua agenda. Ele fica guardado só na sua conta do NORTE. Se um dia quiser cortar o acesso, use “Redefinir” no mesmo lugar do Google Agenda.
+        Esse endereço é pessoal: quem tiver ele consegue ver sua agenda. Ele fica guardado só na sua conta do NORTE. Se um dia quiser cortar o acesso, use “Redefinir” no mesmo
+        lugar do Google Agenda.
       </p>
     </Card>
   );

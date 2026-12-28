@@ -560,6 +560,8 @@ try {
   await page.getByRole("button", { name: "Conectar" }).click();
   await page.getByText("Google Agenda conectado", { exact: false }).first().waitFor({ timeout: 30000 });
   check("Agenda: conecta o Google Agenda e lista os dias", (await page.getByRole("heading", { name: "Hoje" }).isVisible()) && (await page.getByRole("link", { name: /Novo compromisso/ }).isVisible()));
+  await page.getByRole("button", { name: "Mandar o NORTE para o Google Agenda" }).click();
+  check("Agenda: NORTE no Google Agenda pede login quando não está na conta", await page.getByText("Entre na sua conta do NORTE para criar o endereço").isVisible());
   await page.goto(`${BASE}/hoje`);
   check("Hoje: agenda conectada aparece no Hoje", await page.getByRole("heading", { name: "Compromissos de hoje" }).isVisible() && !(await page.getByRole("link", { name: "Conectar agora" }).isVisible()));
 
