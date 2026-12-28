@@ -6,6 +6,7 @@ import { StoreProvider } from "@/store/StoreProvider";
 import { SyncProvider } from "@/store/SyncProvider";
 import { ToastProvider } from "@/components/ui";
 import { ServiceWorker } from "@/components/ServiceWorker";
+import { ERROR_SCRIPT } from "@/lib/errorReport";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="pt-BR" className={inter.variable}>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: ERROR_SCRIPT }} />
         <StoreProvider>
           <SyncProvider>
             <ToastProvider>

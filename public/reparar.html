@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0e2a45" />
+    <title>Reparar o NORTE</title>
+    <style>
+      body { margin: 0; background: #f7f4ee; color: #132c49; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+      main { max-width: 460px; margin: 0 auto; padding: 36px 20px 48px; }
+      h1 { font-size: 24px; margin: 0 0 6px; }
+      .card { background: #fff; border: 1px solid #e5e9ec; border-radius: 16px; padding: 16px; margin: 16px 0; }
+      .btn { display: block; width: 100%; box-sizing: border-box; text-align: center; padding: 14px; border-radius: 12px; border: 1px solid #e5e9ec; background: #fff; color: #132c49; font-size: 16px; text-decoration: none; margin-top: 10px; cursor: pointer; }
+      .primary { background: #0e2a45; color: #fff; border-color: #0e2a45; }
+      .danger { color: #c0334d; }
+      small, .muted { color: #5d6b7a; font-size: 13px; }
+      li { margin: 4px 0; word-break: break-word; }
+      ul { padding-left: 18px; margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Reparar o NORTE</h1>
+      <p class="muted">Esta página limpa a versão do app guardada no aparelho. <b>Seus dados não são apagados.</b></p>
+
+      <div class="card">
+        <b>Situação</b>
+        <ul id="status"><li>Reparando…</li></ul>
+        <a class="btn primary" id="open" href="./hoje/">Abrir o NORTE</a>
+      </div>
+
+      <div class="card">
+        <b>Seus dados neste aparelho</b>
+        <p class="muted" id="data">Verificando…</p>
+        <button class="btn" id="download" type="button">Salvar uma cópia (arquivo)</button>
+      </div>
+
+      <div class="card" id="errbox" hidden>
+        <b>Últimos erros registrados</b>
+        <ul id="errors"></ul>
+        <button class="btn" id="copy" type="button">Copiar erros</button>
+      </div>
+
+      <div class="card">
+        <b>Se ainda não abrir</b>
+        <p class="muted">Apaga só a cópia deste aparelho. Ao abrir de novo, o NORTE baixa tudo da nuvem (se você entrou na sua conta). Antes, salve uma cópia acima.</p>
+        <button class="btn danger" id="wipe" type="button">Limpar este aparelho e baixar da nuvem</button>
+      </div>
+    </main>
+    <script>
+      (function () {
+        var status = document.getElementById("status");
+        var lines = [];
+        function say(t) { lines.push(t); status.innerHTML = lines.map(function (l) { return "<li>" + l + "</li>"; }).join(""); }
+        var open = document.getElementById("open");
+        open.href = "./hoje/?v=" + Date.now();
+
+        // 1) Versão guardada do app (service worker + cache) — não toca nos dados.
+        var jobs = [];
+        if ("serviceWorker" in navigator) {
+          jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) {
+            return Promise.all(rs.map(function (r) { return r.unregister(); })).then(function () { say("Atualizador do app reiniciado (" + rs.length + ")."); });
+          }));
+        }
+        if (window.caches) {
+          jobs.push(caches.keys().then(function (ks) {
+            return Promise.all(ks.map(function (k) { return caches.delete(k); })).then(function () { say("Versão antiga do app apagada (" + ks.length + " cópia" + (ks.length === 1 ? "" : "s") + ")."); });
+          }));
+        }
+        Promise.all(jobs).then(function () { say("<b>Pronto. Toque em “Abrir o NORTE”.</b>"); }, function (e) { say("Não consegui limpar tudo: " + e); });
+
+        // 2) Dados do aparelho.
+        var raw = null;
+        try { raw = localStorage.getItem("norte:v1"); } catch (e) { say("O navegador bloqueou o armazenamento: " + e); }
+        var data = document.getElementById("data");
+        try {
+          var s = raw ? JSON.parse(raw) : null;
+          if (!s) data.textContent = "Nenhum dado salvo neste aparelho (se você tem conta, entre nela para baixar da nuvem).";
+          else {
+            var f = s.finance || {}, l = s.life || {};
+            data.textContent = [].concat(f.transactions || []).length + " lançamentos, " + [].concat(f.goals || []).length + " objetivos, " + [].concat(l.services || []).length + " cultos. Última alteração: " + (s.updatedAt ? new Date(s.updatedAt).toLocaleString("pt-BR") : "—") + ".";
+          }
+        } catch (e) { data.textContent = "Os dados deste aparelho parecem danificados (" + e.message + "). Use “Limpar este aparelho e baixar da nuvem”."; }
+
+        document.getElementById("download").onclick = function () {
+          var blob = new Blob([raw || "{}"], { type: "application/json" });
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "norte-copia-" + new Date().toISOString().slice(0, 10) + ".json";
+          a.click();
+        };
+
+        // 3) Erros registrados.
+        var errs = [];
+        try { errs = JSON.parse(localStorage.getItem("norte:errors") || "[]"); } catch (e) {}
+        if (errs.length) {
+          document.getElementById("errbox").hidden = false;
+          document.getElementById("errors").innerHTML = errs.map(function (e) {
+            var d = document.createElement("span");
+            d.textContent = new Date(e.at).toLocaleString("pt-BR") + " · " + e.url + " · " + e.message;
+            return "<li>" + d.innerHTML + "</li>";
+          }).join("");
+          document.getElementById("copy").onclick = function () {
+            navigator.clipboard && navigator.clipboard.writeText(JSON.stringify(errs, null, 1));
+            this.textContent = "Copiado!";
+          };
+        }
+
+        // 4) Limpar a cópia do aparelho (a sessão da conta fica, para baixar da nuvem).
+        document.getElementById("wipe").onclick = function () {
+          var ok = prompt("Isto apaga a cópia deste aparelho (a nuvem continua). Digite LIMPAR para confirmar.");
+          if (!ok || ok.trim().toUpperCase() !== "LIMPAR") return;
+          var keep = [];
+          for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf("norte:") === 0) keep.push(k); }
+          keep.forEach(function (k) { localStorage.removeItem(k); });
+          say("Cópia do aparelho apagada (" + keep.length + " itens). Abrindo o NORTE…");
+          setTimeout(function () { location.href = "./conta/?v=" + Date.now(); }, 800);
+        };
+      })();
+    </script>
+  </body>
+</html>
