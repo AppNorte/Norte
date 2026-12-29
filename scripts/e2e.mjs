@@ -601,8 +601,27 @@ try {
   await page.getByRole("button", { name: "Conectar" }).click();
   await page.getByText("Google Agenda conectado", { exact: false }).first().waitFor({ timeout: 30000 });
   check("Agenda: conecta o Google Agenda e lista os dias", (await page.getByRole("heading", { name: "Hoje" }).isVisible()) && (await page.getByRole("link", { name: /Novo compromisso/ }).isVisible()));
-  await page.getByRole("button", { name: "Mandar o NORTE para o Google Agenda" }).click();
-  check("Agenda: NORTE no Google Agenda pede login quando não está na conta", await page.getByText("Entre na sua conta do NORTE para criar o endereço").isVisible());
+  // Google Agenda automático (Apps Script do usuário): cria, atualiza e apaga
+  {
+    const posts = [];
+    await page.route("https://script.google.com/macros/s/TESTE/exec", async (r) => {
+      const body = JSON.parse(r.request().postData() || "{}");
+      posts.push(body);
+      await r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ ok: true, criados: body.eventos.length, apagados: 0 }) });
+    });
+    await page.getByRole("button", { name: "Copiar código" }).click();
+    await page.getByLabel("URL do app da Web").fill("https://script.google.com/macros/s/TESTE/exec");
+    await page.getByRole("button", { name: "Salvar e testar" }).click();
+    await page.getByText("Google Agenda automático ligado!").waitFor({ timeout: 15000 });
+    const first = posts.at(-1);
+    check(
+      "Google Agenda automático: liga e manda os lançamentos com segredo",
+      Boolean(first?.segredo?.length >= 30 && first.eventos.some((e) => e.titulo.includes("💸")) && first.eventos.every((e) => e.id && e.h)),
+      `${first?.eventos?.length} eventos`,
+    );
+    check("Google Agenda automático: mostra ligado", await page.getByText(/✓ Ligado/).isVisible());
+    globalThis.__gcalPosts = posts;
+  }
   await page.goto(`${BASE}/hoje`);
   check("Hoje: agenda conectada aparece no Hoje", await page.getByRole("heading", { name: "Compromissos de hoje" }).isVisible() && !(await page.getByRole("link", { name: "Conectar agora" }).isVisible()));
 
@@ -734,6 +753,9 @@ try {
   await page.getByRole("dialog").getByPlaceholder("Ex.: A fé que vence").fill("O amor de Deus (editado)");
   await page.getByRole("dialog").getByRole("button", { name: "Salvar alterações" }).click();
   const edited = await page.getByText("O amor de Deus (editado)").isVisible();
+  const gcalHas = () => (globalThis.__gcalPosts.at(-1)?.eventos ?? []).some((e) => e.titulo.includes("O amor de Deus (editado)"));
+  await page.waitForTimeout(5500);
+  const syncedEdit = gcalHas();
   await page.getByRole("button", { name: /^Apagar o culto de/ }).first().click();
   await page.getByRole("dialog").getByRole("button", { name: "Apagar" }).click();
   const gone = (await page.getByText("O amor de Deus (editado)").count()) === 0;
@@ -766,6 +788,11 @@ try {
   await page.getByRole("button", { name: /Registrar leitura de hoje \(João 4\)/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Registrar leitura" }).click();
   check("Bíblia: registrar a leitura de hoje a partir do capítulo aberto", await page.evaluate(() => JSON.parse(localStorage.getItem("norte:v1")).life.bibleLogs.some((b) => b.passages.includes("João 4"))));
+  await page.goto(`${BASE}/igreja`);
+  await page.getByRole("button", { name: /^Apagar o culto de/ }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Apagar" }).click();
+  await page.waitForTimeout(5500);
+  check("Google Agenda automático: culto editado vai e apagado sai do Google", syncedEdit && !gcalHas(), String(globalThis.__gcalPosts.length));
   // Relatório (IA não ligada: mostra os números do mês)
   await page.route("**/functions/v1/advisor", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ configured: false, limit: 40 }) }));
   await page.goto(`${BASE}/relatorio`);

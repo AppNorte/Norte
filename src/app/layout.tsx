@@ -7,6 +7,7 @@ import { SyncProvider } from "@/store/SyncProvider";
 import { ToastProvider } from "@/components/ui";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { TextFixer } from "@/components/TextFixer";
+import { GcalSync } from "@/components/GcalSync";
 import { ERROR_SCRIPT } from "@/lib/errorReport";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <SyncProvider>
             <ToastProvider>
               <div className="app">{children}</div>
+              <GcalSync />
             </ToastProvider>
           </SyncProvider>
         </StoreProvider>

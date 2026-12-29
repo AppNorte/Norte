@@ -25,7 +25,15 @@ export function validIcsUrl(raw: string): string | null {
 }
 
 function parts(ms: number, tz: string) {
-  const p = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(ms));
+  const p = new Intl.DateTimeFormat("en-CA", {
+    timeZone: tz,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(ms));
   const g = (t: string) => p.find((x) => x.type === t)?.value ?? "00";
   return { date: `${g("year")}-${g("month")}-${g("day")}`, time: `${g("hour")}:${g("minute")}` };
 }
@@ -93,6 +101,8 @@ export function expandAgenda(ICAL: ICALType, ics: string, from: string, days: nu
   };
 
   for (const ev of masters.values()) {
+    // Eventos que o próprio NORTE criou no Google Agenda (contas, cultos…) já aparecem no app: não duplicar.
+    if ((ev.description ?? "").toString().includes("appnorte.github.io/Norte")) continue;
     const title = (ev.summary || "Compromisso").toString().trim();
     const location = ev.location ? ev.location.toString().trim() || null : null;
     if (!ev.isRecurring()) {

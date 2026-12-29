@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { CalendarCheck2, CalendarPlus, ExternalLink, Link2, MapPin, RefreshCw, Wallet } from "lucide-react";
-import { GoogleFeedCard } from "@/components/GoogleFeedCard";
+import { GcalCard } from "@/components/GcalCard";
 import { Hero } from "@/components/Hero";
 import { Card, CardHead, Field, useToast } from "@/components/ui";
 import { addDays, toDateKey } from "@/lib/dates";
@@ -72,6 +72,8 @@ export default function Agenda() {
           </div>
         )}
 
+        {!s.calendar.gcal && <GcalCard />}
+
         {error && (
           <p className="note wide" role="alert">
             {error}
@@ -101,7 +103,7 @@ export default function Agenda() {
           );
         })}
 
-        <GoogleFeedCard />
+        {s.calendar.gcal && <GcalCard />}
 
         {url && !showSetup && (
           <div className="agenda-foot wide">

@@ -529,6 +529,7 @@ export interface LifeState {
 
 export interface CalendarState {
   icsUrl: string | null; // "Endereço secreto no formato iCal" do Google Agenda
+  gcal?: { url: string; secret: string; since: string } | null; // Google Agenda automático (Apps Script do usuário)
 }
 
 // ---------- Aprender (finanças com base bíblica) ----------
