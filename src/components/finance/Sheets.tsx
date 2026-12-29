@@ -1,4 +1,5 @@
 "use client";
+import { NumberStepper } from "@/components/NumberStepper";
 
 import { useState } from "react";
 import { Paperclip, Pencil, Plus, Search } from "lucide-react";
@@ -38,7 +39,15 @@ export function TxRow({ t, onOpen, hide }: { t: Transaction; onOpen: () => void;
   const to = f.accounts.find((a) => a.id === t.toAccountId);
   const sign = t.kind === "income" ? "+" : t.kind === "transfer" ? "" : "−";
   const where =
-    t.kind === "transfer" ? `${acc?.name ?? "?"} → ${to?.name ?? "?"}` : t.kind === "card_payment" ? `${acc?.name ?? ""} → ${card?.name ?? "cartão"}` : card ? `${card.name} · fatura ${monthLabel(t.invoiceMonth ?? "").split(" ")[0].toLowerCase()}` : (acc?.name ?? "");
+    t.kind === "transfer"
+      ? `${acc?.name ?? "?"} → ${to?.name ?? "?"}`
+      : t.kind === "card_payment"
+        ? `${acc?.name ?? ""} → ${card?.name ?? "cartão"}`
+        : card
+          ? `${card.name} · fatura ${monthLabel(t.invoiceMonth ?? "")
+              .split(" ")[0]
+              .toLowerCase()}`
+          : (acc?.name ?? "");
   return (
     <button type="button" className="tx-row" onClick={onOpen}>
       {t.kind === "transfer" || t.kind === "card_payment" ? (
@@ -49,7 +58,12 @@ export function TxRow({ t, onOpen, hide }: { t: Transaction; onOpen: () => void;
       <span className="tx-main">
         <span className="tx-title">
           {t.description}
-          {t.installment && <em> {t.installment.n}/{t.installment.total}</em>}
+          {t.installment && (
+            <em>
+              {" "}
+              {t.installment.n}/{t.installment.total}
+            </em>
+          )}
           {(t.attachmentId || t.nfce) && <Paperclip size={13} className="clip" aria-label="Com nota fiscal" />}
         </span>
         <small>
@@ -59,9 +73,7 @@ export function TxRow({ t, onOpen, hide }: { t: Transaction; onOpen: () => void;
           {!t.paid && <b className={`tag ${t.kind === "income" ? "tag-in" : "tag-out"}`}>{t.kind === "income" ? "a receber" : "a pagar"}</b>}
         </small>
       </span>
-      <span className={`tx-amount ${t.kind === "income" ? "pos" : t.kind === "expense" ? "neg" : ""}`}>
-        {hide ? "•••" : `${sign} ${money(t.amount)}`}
-      </span>
+      <span className={`tx-amount ${t.kind === "income" ? "pos" : t.kind === "expense" ? "neg" : ""}`}>{hide ? "•••" : `${sign} ${money(t.amount)}`}</span>
     </button>
   );
 }
@@ -124,7 +136,14 @@ export function AccountsSheet({ open, onClose }: { open: boolean; onClose: () =>
   const [edit, setEdit] = useState<FinAccount | "new" | null>(null);
   const accounts = s.finance.accounts.filter((a) => !a.archived);
   return (
-    <Modal open={open} onClose={() => { setEdit(null); onClose(); }} title={edit ? (edit === "new" ? "Nova conta" : "Editar conta") : "Contas"}>
+    <Modal
+      open={open}
+      onClose={() => {
+        setEdit(null);
+        onClose();
+      }}
+      title={edit ? (edit === "new" ? "Nova conta" : "Editar conta") : "Contas"}
+    >
       {edit ? (
         <AccountForm
           key={edit === "new" ? "new" : edit.id}
@@ -262,7 +281,17 @@ function CardFormInner({ card, onClose }: { card?: CreditCard; onClose: () => vo
         e.preventDefault();
         if (!name.trim()) return;
         mutate((d) =>
-          saveCard(d, { id: card?.id, name: name.trim(), limit: parseMoney(limit) ?? 0, closingDay: closing, dueDay: due, color: bankOf(bank)?.bg ?? color, bank, brand, payAccountId: payAcc || null }),
+          saveCard(d, {
+            id: card?.id,
+            name: name.trim(),
+            limit: parseMoney(limit) ?? 0,
+            closingDay: closing,
+            dueDay: due,
+            color: bankOf(bank)?.bg ?? color,
+            bank,
+            brand,
+            payAccountId: payAcc || null,
+          }),
         );
         toast("Cartão salvo.");
         onClose();
@@ -293,11 +322,13 @@ function CardFormInner({ card, onClose }: { card?: CreditCard; onClose: () => vo
         <Field label="Conta que paga a fatura">
           <select className="select" value={payAcc} onChange={(e) => setPayAcc(e.target.value)}>
             <option value="">A definir</option>
-            {s.finance.accounts.filter((a) => !a.archived).map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
+            {s.finance.accounts
+              .filter((a) => !a.archived)
+              .map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
           </select>
         </Field>
       </div>
@@ -305,12 +336,8 @@ function CardFormInner({ card, onClose }: { card?: CreditCard; onClose: () => vo
         <input className="input" inputMode="decimal" placeholder="0,00" value={limit} onChange={(e) => setLimit(e.target.value)} />
       </Field>
       <div className="grid-2">
-        <Field label="Dia que fecha">
-          <input className="input" type="number" min={1} max={31} value={closing} onChange={(e) => setClosing(Math.max(1, Math.min(31, Number(e.target.value) || 1)))} />
-        </Field>
-        <Field label="Dia que vence">
-          <input className="input" type="number" min={1} max={31} value={due} onChange={(e) => setDue(Math.max(1, Math.min(31, Number(e.target.value) || 1)))} />
-        </Field>
+        <NumberStepper label="Dia que fecha" value={closing} min={1} max={31} onChange={setClosing} />
+        <NumberStepper label="Dia que vence" value={due} min={1} max={31} onChange={setDue} />
       </div>
       {!bank && (
         <Field label="Cor" group>
@@ -376,7 +403,14 @@ export function InvoiceSheet({
   const next = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}`;
 
   return (
-    <Modal open={open} onClose={() => { setPaying(false); onClose(); }} title={card.name}>
+    <Modal
+      open={open}
+      onClose={() => {
+        setPaying(false);
+        onClose();
+      }}
+      title={card.name}
+    >
       <div className="month-switch" style={{ marginTop: -6 }}>
         <button type="button" className="icon-btn" aria-label="Fatura anterior" onClick={() => onMonth(prev)}>
           ‹
@@ -389,7 +423,8 @@ export function InvoiceSheet({
       <div className="card" style={{ marginTop: 8 }}>
         <div className="inv-total">{money(inv.total, f.hideValues)}</div>
         <p className="card-sub" style={{ marginTop: 2 }}>
-          <span className={`tag ${inv.overdue ? "tag-out" : inv.status === "paid" ? "tag-in" : ""}`}>{inv.overdue ? "Atrasada" : STATUS[inv.status]}</span> · fecha {dayLabel(inv.closing)} · vence {dayLabel(inv.due)}
+          <span className={`tag ${inv.overdue ? "tag-out" : inv.status === "paid" ? "tag-in" : ""}`}>{inv.overdue ? "Atrasada" : STATUS[inv.status]}</span> · fecha{" "}
+          {dayLabel(inv.closing)} · vence {dayLabel(inv.due)}
         </p>
         {inv.paid > 0 && <p className="card-sub">Pago: {money(inv.paid, f.hideValues)}</p>}
         {card.limit > 0 && (
@@ -431,11 +466,13 @@ export function InvoiceSheet({
               </Field>
               <Field label="Pagar com">
                 <select className="select" value={payAcc} onChange={(e) => setPayAcc(e.target.value)}>
-                  {f.accounts.filter((a) => !a.archived).map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
+                  {f.accounts
+                    .filter((a) => !a.archived)
+                    .map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
                 </select>
               </Field>
             </div>
@@ -477,7 +514,11 @@ export function BudgetSheet({ open, onClose, spend }: { open: boolean; onClose: 
           Receitas
         </button>
       </div>
-      {tab === "expense" && <p className="card-sub" style={{ marginTop: 0 }}>Defina um limite mensal por categoria (opcional). Deixe vazio para não acompanhar.</p>}
+      {tab === "expense" && (
+        <p className="card-sub" style={{ marginTop: 0 }}>
+          Defina um limite mensal por categoria (opcional). Deixe vazio para não acompanhar.
+        </p>
+      )}
       <ul className="list">
         {cats.map((c) => (
           <li key={c.id} className="row">

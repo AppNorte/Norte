@@ -216,6 +216,15 @@ try {
   await page.getByRole("button", { name: /Adicionar cartão/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Nubank" }).click();
   await page.getByRole("dialog").getByLabel("Limite").fill("2000");
+  {
+    const due = page.getByRole("dialog").getByLabel("Dia que vence", { exact: true });
+    await due.click();
+    await due.press("Backspace");
+    await due.press("Backspace");
+    await due.pressSequentially("07");
+    await page.getByRole("dialog").getByLabel("Limite").click();
+    check("Cartão: dia que vence aceita apagar e digitar 07", (await due.inputValue()) === "7", await due.inputValue());
+  }
   await page.getByRole("dialog").getByRole("button", { name: "Salvar cartão" }).click();
   await page.getByRole("button", { name: "Nova compra no Nubank" }).click();
   await page.getByRole("dialog").getByLabel("Valor", { exact: true }).fill("600");

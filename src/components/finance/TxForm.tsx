@@ -1,12 +1,25 @@
 "use client";
 
+import { NumberStepper } from "@/components/NumberStepper";
 import { useEffect, useState } from "react";
 import { CalendarPlus, ChevronLeft, ChevronRight, FileText, Info, Plus, Trash2, X } from "lucide-react";
 import { gcalForTransaction } from "@/lib/calendar";
 import { Field, Modal, Toggle, useToast } from "@/components/ui";
 import { CatDot } from "./FinIcon";
 import { addDays, toDateKey } from "@/lib/dates";
-import { addMonths, addTransaction, centsToInput, deleteTransaction, FREQUENCY_LABEL, invoiceMonthFor, monthLabel, money, parseMoney, updateTransaction, type Frequency } from "@/lib/finance/logic";
+import {
+  addMonths,
+  addTransaction,
+  centsToInput,
+  deleteTransaction,
+  FREQUENCY_LABEL,
+  invoiceMonthFor,
+  monthLabel,
+  money,
+  parseMoney,
+  updateTransaction,
+  type Frequency,
+} from "@/lib/finance/logic";
 import type { Transaction, TxIgnore, TxKind } from "@/lib/types";
 import { useAppState } from "@/store/StoreProvider";
 import { ReceiptCapture } from "./ReceiptCapture";
@@ -64,54 +77,6 @@ export function TxForm({
         />
       )}
     </Modal>
-  );
-}
-
-/**
- * Campo de número com botões − e +. Deixa apagar e digitar livremente;
- * só corrige para o mínimo/máximo quando você sai do campo.
- */
-function NumberStepper({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (n: number) => void }) {
-  const [text, setText] = useState(String(value));
-  const [focused, setFocused] = useState(false);
-  const clamp = (n: number) => Math.max(min, Math.min(max, n));
-  const shown = focused ? text : String(value);
-  return (
-    <div className="field">
-      <span>{label}</span>
-      <div className="stepper">
-        <button type="button" className="step-btn" aria-label={`Diminuir ${label.toLowerCase()}`} disabled={value <= min} onClick={() => onChange(clamp(value - 1))}>
-          −
-        </button>
-        <input
-          className="input"
-          type="text"
-          inputMode="numeric"
-          pattern="[0-9]*"
-          aria-label={label}
-          value={shown}
-          onFocus={(e) => {
-            setFocused(true);
-            setText(String(value));
-            e.currentTarget.select();
-          }}
-          onChange={(e) => {
-            const t = e.target.value.replace(/\D/g, "").slice(0, 3);
-            setText(t);
-            const n = Number(t);
-            if (t && n >= min && n <= max) onChange(n);
-          }}
-          onBlur={() => {
-            setFocused(false);
-            const n = Number(text);
-            onChange(text ? clamp(n) : value);
-          }}
-        />
-        <button type="button" className="step-btn" aria-label={`Aumentar ${label.toLowerCase()}`} disabled={value >= max} onClick={() => onChange(clamp(value + 1))}>
-          +
-        </button>
-      </div>
-    </div>
   );
 }
 
@@ -192,7 +157,12 @@ function Form({
   const [subcategory, setSubcategory] = useState(editing?.subcategory ?? "");
   const [multi, setMulti] = useState(Boolean(editing?.splits?.length));
   const [splits, setSplits] = useState<{ categoryId: string | null; amount: string }[]>(
-    editing?.splits?.length ? editing.splits.map((x) => ({ categoryId: x.categoryId, amount: centsToInput(x.amount) })) : [{ categoryId: null, amount: "" }, { categoryId: null, amount: "" }],
+    editing?.splits?.length
+      ? editing.splits.map((x) => ({ categoryId: x.categoryId, amount: centsToInput(x.amount) }))
+      : [
+          { categoryId: null, amount: "" },
+          { categoryId: null, amount: "" },
+        ],
   );
   const [tags, setTags] = useState<string[]>(editing?.tags ?? []);
   const [tagInput, setTagInput] = useState("");
@@ -247,7 +217,9 @@ function Form({
     if (d.store) {
       const store = d.store.length > 40 ? d.store.slice(0, 40) : d.store;
       setDescription((x) => x || store.charAt(0) + store.slice(1).toLowerCase());
-      const cat = guessCategory(`${d.store} ${d.items.map((i) => i.name).join(" ")}`, "expense", f.categories) ?? (d.items.length >= 3 ? (f.categories.find((c) => c.kind === "expense" && c.name === "Mercado")?.id ?? null) : null);
+      const cat =
+        guessCategory(`${d.store} ${d.items.map((i) => i.name).join(" ")}`, "expense", f.categories) ??
+        (d.items.length >= 3 ? (f.categories.find((c) => c.kind === "expense" && c.name === "Mercado")?.id ?? null) : null);
       if (cat) setCategoryId((x) => x ?? cat);
     }
     setItems(d.items ?? []);
@@ -272,7 +244,11 @@ function Form({
       if (!r.ok) throw new Error(j.error);
       applyDetails(j);
     } catch (e) {
-      const why = !serverAvailable() ? "A busca automática na Sefaz liga junto com a nuvem (Supabase)." : e instanceof Error && e.message ? e.message : "Não consegui abrir a nota na Sefaz.";
+      const why = !serverAvailable()
+        ? "A busca automática na Sefaz liga junto com a nuvem (Supabase)."
+        : e instanceof Error && e.message
+          ? e.message
+          : "Não consegui abrir a nota na Sefaz.";
       setRStatus(`${why} A nota ficou guardada; ${q.total ? "o valor já foi preenchido." : "digite o valor."}`);
     } finally {
       setRBusy(false);
@@ -473,7 +449,13 @@ function Form({
             <label className="row" style={{ borderBottom: 0, cursor: "pointer" }}>
               <span className="row-main" style={{ fontSize: 15 }}>
                 Guardar {items.length} itens na despensa
-                <small>{items.slice(0, 4).map((i) => i.name.toLowerCase()).join(", ")}{items.length > 4 ? "…" : ""}</small>
+                <small>
+                  {items
+                    .slice(0, 4)
+                    .map((i) => i.name.toLowerCase())
+                    .join(", ")}
+                  {items.length > 4 ? "…" : ""}
+                </small>
               </span>
               <Toggle checked={toPantry} onChange={() => setToPantry((v) => !v)} label="Guardar itens na despensa" />
             </label>
@@ -483,18 +465,16 @@ function Form({
 
       <label className={`money-input money-${kind}`}>
         <span>R$</span>
-        <input
-          inputMode="decimal"
-          placeholder="0,00"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          aria-label="Valor"
-          autoFocus={!editing}
-        />
+        <input inputMode="decimal" placeholder="0,00" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Valor" autoFocus={!editing} />
       </label>
 
       <Field label="Descrição">
-        <input className="input" value={description} onChange={(e) => setDescription(e.target.value)} placeholder={kind === "income" ? "Ex.: Salário" : kind === "transfer" ? "Ex.: Reserva" : "Ex.: Mercado do mês"} />
+        <input
+          className="input"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder={kind === "income" ? "Ex.: Salário" : kind === "transfer" ? "Ex.: Reserva" : "Ex.: Mercado do mês"}
+        />
       </Field>
 
       {kind !== "transfer" && (
@@ -531,17 +511,33 @@ function Form({
                     value={x.amount}
                     onChange={(e) => setSplits((l) => l.map((y, j) => (j === i ? { ...y, amount: e.target.value } : y)))}
                   />
-                  <button type="button" className="icon-btn" aria-label={`Remover categoria ${i + 1}`} disabled={splits.length <= 2} onClick={() => setSplits((l) => l.filter((_, j) => j !== i))}>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={`Remover categoria ${i + 1}`}
+                    disabled={splits.length <= 2}
+                    onClick={() => setSplits((l) => l.filter((_, j) => j !== i))}
+                  >
                     <X size={18} />
                   </button>
                 </div>
               ))}
               <div className="split-foot">
-                <button type="button" className="btn sm" onClick={() => setSplits((l) => [...l, { categoryId: null, amount: cents && splitSum < cents ? centsToInput(cents - splitSum) : "" }])}>
+                <button
+                  type="button"
+                  className="btn sm"
+                  onClick={() => setSplits((l) => [...l, { categoryId: null, amount: cents && splitSum < cents ? centsToInput(cents - splitSum) : "" }])}
+                >
                   <Plus size={16} /> Categoria
                 </button>
                 <small className={cents && splitSum !== cents ? "neg" : "pos"}>
-                  {!cents ? "Informe o valor total" : splitSum === cents ? "Valores conferem" : splitSum < cents ? `Faltam ${money(cents - splitSum)}` : `Passou ${money(splitSum - cents)}`}
+                  {!cents
+                    ? "Informe o valor total"
+                    : splitSum === cents
+                      ? "Valores conferem"
+                      : splitSum < cents
+                        ? `Faltam ${money(cents - splitSum)}`
+                        : `Passou ${money(splitSum - cents)}`}
                 </small>
               </div>
             </div>
@@ -559,7 +555,13 @@ function Form({
               </Field>
               {categoryId && (
                 <Field label="Subcategoria (opcional)">
-                  <input className="input" list="subcat-list" value={subcategory} onChange={(e) => setSubcategory(e.target.value)} placeholder="Ex.: Anuidade, Farmácia, Gasolina" />
+                  <input
+                    className="input"
+                    list="subcat-list"
+                    value={subcategory}
+                    onChange={(e) => setSubcategory(e.target.value)}
+                    placeholder="Ex.: Anuidade, Farmácia, Gasolina"
+                  />
                   <datalist id="subcat-list">
                     {subSuggestions.map((x) => (
                       <option key={x} value={x} />
@@ -737,11 +739,26 @@ function Form({
               <button type="button" role="radio" className="chip" aria-checked={extraKind === "fee"} aria-pressed={extraKind === "fee"} onClick={() => setExtraKind("fee")}>
                 Encargos
               </button>
-              <button type="button" role="radio" className="chip" aria-checked={extraKind === "discount"} aria-pressed={extraKind === "discount"} onClick={() => setExtraKind("discount")}>
+              <button
+                type="button"
+                role="radio"
+                className="chip"
+                aria-checked={extraKind === "discount"}
+                aria-pressed={extraKind === "discount"}
+                onClick={() => setExtraKind("discount")}
+              >
                 Desconto
               </button>
             </div>
-            <input className="input" inputMode="decimal" placeholder="R$ 0,00" aria-label="Valor de encargos ou desconto" value={extraAmount} onChange={(e) => setExtraAmount(e.target.value)} style={{ marginTop: 8 }} />
+            <input
+              className="input"
+              inputMode="decimal"
+              placeholder="R$ 0,00"
+              aria-label="Valor de encargos ou desconto"
+              value={extraAmount}
+              onChange={(e) => setExtraAmount(e.target.value)}
+              style={{ marginTop: 8 }}
+            />
             {extra > 0 && base ? (
               <small className="field-hint">
                 {money(base)} {extraKind === "fee" ? "+" : "−"} {money(extra)} = <b>{money(cents ?? 0)}</b>
@@ -888,7 +905,8 @@ function Form({
                   className="btn danger sm"
                   onClick={() => {
                     mutate((d) => deleteTransaction(d, editing.id, "one"));
-                    if (editing.attachmentId && !s.finance.transactions.some((t) => t.id !== editing.id && t.attachmentId === editing.attachmentId)) void deleteFile(editing.attachmentId).catch(() => {});
+                    if (editing.attachmentId && !s.finance.transactions.some((t) => t.id !== editing.id && t.attachmentId === editing.attachmentId))
+                      void deleteFile(editing.attachmentId).catch(() => {});
                     toast("Lançamento excluído.");
                     onClose();
                   }}
