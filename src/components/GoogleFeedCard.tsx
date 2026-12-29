@@ -12,7 +12,9 @@ const URL_BASE = process.env.NEXT_PUBLIC_SUPABASE_URL || PUBLIC_CONFIG.supabaseU
 const KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || PUBLIC_CONFIG.supabaseAnonKey;
 const CACHE = "norte:feed-url";
 
-async function callFeed(action: "get" | "reset" | "off"): Promise<string | null> {
+type FeedInfo = { url: string | null; lastFetch?: string | null; google?: boolean };
+
+async function callFeed(action: "get" | "reset" | "off"): Promise<FeedInfo> {
   const sb = getSupabase();
   const { data } = (await sb?.auth.getSession()) ?? { data: { session: null } };
   if (!data.session) throw new Error("login");
@@ -22,9 +24,9 @@ async function callFeed(action: "get" | "reset" | "off"): Promise<string | null>
     body: JSON.stringify({ action }),
     signal: AbortSignal.timeout(20_000),
   });
-  const j = (await r.json().catch(() => ({}))) as { url?: string | null; error?: string };
+  const j = (await r.json().catch(() => ({}))) as FeedInfo & { error?: string };
   if (!r.ok) throw new Error(j.error || "Não consegui falar com o servidor agora.");
-  return j.url ?? null;
+  return { url: j.url ?? null, lastFetch: j.lastFetch ?? null, google: j.google };
 }
 
 export function googleAddUrl(feed: string) {
@@ -37,17 +39,28 @@ export function GoogleFeedCard() {
   const [busy, setBusy] = useState(false);
   const [needLogin, setNeedLogin] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [last, setLast] = useState<{ at: string | null; google: boolean } | null>(null);
 
   useEffect(() => {
-    setUrl(localStorage.getItem(CACHE));
+    const cached = localStorage.getItem(CACHE);
+    setUrl(cached);
+    if (cached)
+      callFeed("get")
+        .then((i) => {
+          setUrl(i.url);
+          setLast({ at: i.lastFetch ?? null, google: Boolean(i.google) });
+        })
+        .catch(() => {});
   }, []);
 
   async function run(action: "get" | "reset" | "off") {
     setBusy(true);
     setErr(null);
     try {
-      const u = await callFeed(action);
+      const info = await callFeed(action);
+      const u = info.url;
       setUrl(u);
+      setLast({ at: info.lastFetch ?? null, google: Boolean(info.google) });
       if (u) localStorage.setItem(CACHE, u);
       else localStorage.removeItem(CACHE);
       if (action === "reset") toast("Endereço trocado. Adicione o novo no Google Agenda.");
@@ -101,6 +114,13 @@ export function GoogleFeedCard() {
             <li>Ou, no computador: Google Agenda → Outras agendas → + → “Do URL” → cole o endereço.</li>
             <li>Pronto: a agenda “NORTE” aparece também no celular. O Google atualiza sozinho, normalmente em algumas horas.</li>
           </ol>
+          {last && (
+            <p className={last.at ? "fix-ok" : "card-sub"} style={{ margin: "4px 0" }}>
+              {last.at
+                ? `✓ ${last.google ? "O Google Agenda" : "Sua agenda"} buscou o NORTE pela última vez em ${new Date(last.at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}.`
+                : "O Google ainda não buscou esta agenda. Depois de adicionar, pode levar algumas horas."}
+            </p>
+          )}
           <p className="card-sub">Não compartilhe este endereço: quem tiver ele vê suas contas.</p>
           <div className="btn-row" style={{ marginTop: 8 }}>
             <button type="button" className="link" disabled={busy} onClick={() => void run("reset")}>

@@ -2,7 +2,8 @@
 import { NumberStepper } from "@/components/NumberStepper";
 
 import { useState } from "react";
-import { Paperclip, Pencil, Plus, Search } from "lucide-react";
+import { Paperclip, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { categoryUse, deleteCategory } from "./CategoryPicker";
 import { Bar, Field, Modal, useToast } from "@/components/ui";
 import { ACCOUNT_TYPE_LABEL, AccountIcon, CATEGORY_ICONS, CatDot, FinIcon } from "./FinIcon";
 import { ACCOUNT_COLORS } from "@/lib/finance/defaults";
@@ -544,6 +545,19 @@ export function BudgetSheet({ open, onClose, spend }: { open: boolean; onClose: 
                 }}
               />
             )}
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={`Excluir categoria ${c.name}`}
+              onClick={() => {
+                const n = categoryUse(s, c.id);
+                if (!confirm(`Excluir a categoria “${c.name}”?${n ? ` ${n} lançamento${n > 1 ? "s ficam" : " fica"} sem categoria.` : ""}`)) return;
+                mutate((d) => deleteCategory(d, c.id));
+                toast("Categoria excluída.");
+              }}
+            >
+              <Trash2 size={17} />
+            </button>
           </li>
         ))}
       </ul>

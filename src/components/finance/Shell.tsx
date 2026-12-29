@@ -139,4 +139,3 @@ export function BankPicker({ value, onChange }: { value: string | null; onChange
     </div>
   );
 }
-

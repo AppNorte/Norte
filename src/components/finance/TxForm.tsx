@@ -6,6 +6,7 @@ import { CalendarPlus, ChevronLeft, ChevronRight, FileText, Info, Plus, Trash2, 
 import { gcalForTransaction } from "@/lib/calendar";
 import { Field, Modal, Toggle, useToast } from "@/components/ui";
 import { CatDot } from "./FinIcon";
+import { CategoryPicker } from "./CategoryPicker";
 import { addDays, toDateKey } from "@/lib/dates";
 import {
   addMonths,
@@ -543,16 +544,7 @@ function Form({
             </div>
           ) : (
             <>
-              <Field label="Categoria" group>
-                <div className="cat-grid">
-                  {cats.map((c) => (
-                    <button key={c.id} type="button" className="cat-chip" aria-pressed={categoryId === c.id} onClick={() => setCategoryId(c.id)}>
-                      <CatDot icon={c.icon} color={c.color} size={30} />
-                      <span>{c.name}</span>
-                    </button>
-                  ))}
-                </div>
-              </Field>
+              <CategoryPicker kind={kind === "income" ? "income" : "expense"} value={categoryId} onChange={setCategoryId} />
               {categoryId && (
                 <Field label="Subcategoria (opcional)">
                   <input

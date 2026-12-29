@@ -6,6 +6,7 @@ import { StoreProvider } from "@/store/StoreProvider";
 import { SyncProvider } from "@/store/SyncProvider";
 import { ToastProvider } from "@/components/ui";
 import { ServiceWorker } from "@/components/ServiceWorker";
+import { TextFixer } from "@/components/TextFixer";
 import { ERROR_SCRIPT } from "@/lib/errorReport";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </SyncProvider>
         </StoreProvider>
         <ServiceWorker />
+        <TextFixer />
       </body>
     </html>
   );

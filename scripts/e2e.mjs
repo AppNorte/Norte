@@ -203,6 +203,38 @@ try {
   await page.getByRole("dialog").getByRole("button", { name: /Mercado/ }).first().click();
   await page.getByRole("dialog").getByRole("button", { name: "Salvar lançamento" }).click();
   check("Finanças: despesa reduz o saldo", await page.locator(".trio-main").getByText("R$ 849,50").isVisible());
+  // Categorias: criar, editar e excluir no lançamento + corretor de português
+  {
+    await page.getByRole("button", { name: "Novo lançamento" }).click();
+    const dlg = page.getByRole("dialog");
+    await dlg.getByRole("button", { name: "Nova", exact: true }).click();
+    await dlg.getByPlaceholder(/Ex\.: Pet/).fill("Pet");
+    await dlg.getByRole("button", { name: "Criar categoria" }).click();
+    check("Categorias: cria no lançamento e já seleciona", (await dlg.getByRole("button", { name: "Pet", exact: true }).getAttribute("aria-pressed")) === "true");
+    await dlg.getByRole("button", { name: "Editar categorias" }).click();
+    await dlg.getByRole("button", { name: "Editar categoria Pet" }).click();
+    await dlg.getByPlaceholder(/Ex\.: Pet/).fill("Pets");
+    await dlg.getByRole("button", { name: "Salvar", exact: true }).click();
+    check("Categorias: edita o nome", await dlg.getByRole("button", { name: "Editar categoria Pets" }).isVisible());
+    await dlg.getByRole("button", { name: "Editar categoria Pets" }).click();
+    await dlg.getByRole("button", { name: /Excluir/ }).click();
+    await dlg.getByRole("button", { name: "Sim, excluir" }).click();
+    check("Categorias: exclui com confirmação", (await dlg.getByRole("button", { name: /Editar categoria Pets/ }).count()) === 0);
+    await dlg.getByRole("button", { name: "Pronto" }).click();
+    await page.route("https://api.languagetool.org/**", (r) =>
+      r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ matches: [{ offset: 0, length: 4, message: "Possível erro de ortografia.", replacements: [{ value: "Você" }] }] }) }),
+    );
+    const desc = dlg.getByPlaceholder(/Mercado do mês/);
+    await desc.fill("voce");
+    await desc.focus();
+    await page.getByRole("button", { name: "✓ Corrigir português" }).click();
+    await page.getByRole("button", { name: "Corrigir tudo" }).click();
+    check("Corretor: corrige o português do campo", (await desc.inputValue()) === "Você", await desc.inputValue());
+    await page.keyboard.press("Escape");
+    await dlg.waitFor({ state: "hidden", timeout: 5000 }).catch(async () => {
+      await page.getByRole("button", { name: "Fechar" }).first().click();
+    });
+  }
   // Receita a receber
   await page.getByRole("button", { name: "Novo lançamento" }).click();
   await page.getByRole("tab", { name: "Receita" }).click();

@@ -64,10 +64,7 @@ export const ACCOUNT_TYPE_LABEL: Record<AccountType, string> = {
 /** Bolinha de categoria com cor suave. */
 export function CatDot({ icon, color, size = 38 }: { icon: string; color: string; size?: number }) {
   return (
-    <span
-      className="cat-dot"
-      style={{ width: size, height: size, background: `${color}1f`, color }}
-    >
+    <span className="cat-dot" style={{ width: size, height: size, background: `${color}1f`, color }}>
       <FinIcon name={icon} size={Math.round(size * 0.5)} />
     </span>
   );
